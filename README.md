@@ -53,3 +53,6 @@ A no-install single-file HTML can be prepared with `python scripts/make-offline.
 
 ### Mobile controls (v0.2.1)
 Touch and drag the left joystick horizontally for proportional steering. Drag the right joystick up to move forward and down to reverse. Both self-center and can be held simultaneously. Release the throttle to slow; tap or hold the centre brake to stop. Desktop WASD and arrow keys remain available.
+
+### Handling patch (v0.2.2)
+Correct screen-relative steering for both keyboard and touch, camera aligned behind the car from the moment driving begins, filtered steering with reduced high-speed sensitivity, smooth throttle/brake/reverse transitions, corrected left-hand traffic offset and outgoing-road recovery. The introductory landmark view is a separate title-only camera.

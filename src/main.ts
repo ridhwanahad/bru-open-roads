@@ -17,12 +17,12 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  function open(){opened=true;$('drawer').hidden=false;resetInput();panel()}
  function close(){opened=false;$('drawer').hidden=true;resetInput()}
  function toggle(){opened?close():open()}
- $('start').onclick=()=>{running=true;$('intro').hidden=true;audioStart();toast('Assalamualaikum! Bah, jalan tah.');update()}
- $('phone').onclick=toggle;$('close').onclick=close;$('cam').onclick=()=>view.mode=1-view.mode;$('action').onclick=doAction;$('assist').onclick=setAssist;
- $('recover').onclick=()=>{sim.recover();toast(tr('Kereta dipulihkan ke jalan.','Recovered to road.'));};
+ $('start').onclick=()=>{running=true;view.beginDrive();$('intro').hidden=true;audioStart();toast('Assalamualaikum! Bah, jalan tah.');update()}
+ $('phone').onclick=toggle;$('close').onclick=close;$('cam').onclick=()=>view.toggleCamera();$('action').onclick=doAction;$('assist').onclick=setAssist;
+ $('recover').onclick=()=>{sim.recover();view.beginDrive();toast(tr('Kereta dipulihkan ke jalan.','Recovered to road.'));};
  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab!;panel()});
  const mapping:Record<string,string>={w:'up',arrowup:'up',s:'down',arrowdown:'down',a:'left',arrowleft:'left',d:'right',arrowright:'right',' ':'brake'};
- addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,select'))return;let k=e.key.toLowerCase();if(mapping[k]){e.preventDefault();keys.add(mapping[k]);mobileInput=false;if(assisted)assisted=false}if(e.repeat)return;if(k==='p')toggle();if(k==='c')view.mode=1-view.mode;if(k==='e')doAction();if(k==='escape')close();if(k==='g')setAssist()});
+ addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,select'))return;let k=e.key.toLowerCase();if(mapping[k]){e.preventDefault();keys.add(mapping[k]);mobileInput=false;if(assisted)assisted=false}if(e.repeat)return;if(k==='p')toggle();if(k==='c')view.toggleCamera();if(k==='e')doAction();if(k==='escape')close();if(k==='g')setAssist()});
  addEventListener('keyup',e=>keys.delete(mapping[e.key.toLowerCase()]));
  const stickSteer=bindJoystick($('steer-stick'),'x',()=>{if(running&&!opened){assisted=false;mobileInput=true}});
  const stickDrive=bindJoystick($('drive-stick'),'y',()=>{if(running&&!opened){assisted=false;mobileInput=true}});
@@ -39,6 +39,6 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  function frame(t:number){const dt=Math.min(.30,(t-last)/1000);last=t;if(running&&!opened){let throttle=stickDrive.value!==0?stickDrive.value*(stickDrive.value<0?.8:1):(keys.has('up')?1:0)-(keys.has('down')?.7:0),steer=stickSteer.value!==0?stickSteer.value:(keys.has('right')?1:0)-(keys.has('left')?1:0);for(let remain=dt;remain>0;){const step=Math.min(.035,remain);sim.tick(step,{throttle,steer,brake:keys.has('brake')||(mobileInput&&!assisted&&Math.abs(throttle)<.04),assist:assisted});remain-=step;}if(sim.events.length)toast(sim.events.shift()!);if(t>saveAt+8000){save(sim.stats);saveAt=t}}else if(opened)sim.speed*=Math.exp(-dt*4);view.draw(sim,dt);if(gain&&osc&&audio){gain.gain.setTargetAtTime(running&&!muted&&!opened?.016+Math.abs(sim.speed)*.0018:0,audio.currentTime,.1);osc.frequency.setTargetAtTime(38+Math.abs(sim.speed)*4,audio.currentTime,.08)}if(t>lastUI+120){update();lastUI=t}if(t>toastUntil)$('dialog').classList.remove('visible');frames++;if(t-fpsAt>=1000){fps=frames*1000/(t-fpsAt);frames=0;fpsAt=t;if(t>4000&&fps<18&&view.renderer.getPixelRatio()>.72){view.renderer.setPixelRatio(.7);view.resize()}}requestAnimationFrame(frame)}
  addEventListener('pagehide',()=>save(sim.stats));update();requestAnimationFrame(frame);
  // Read-only diagnostic surface used by QA; no save or state mutation functions.
- Object.defineProperty(window,'bruDiagnostics',{get:()=>({fps,calls:view.drawCalls,triangles:view.triangles,position:sim.p.slice(),speed:sim.speed,completed:sim.stats.completed,cash:sim.stats.cash,phase:sim.phase,active:sim.active?.service,target:sim.target!==null?data.nodes[sim.target]:null,roadCount:data.roads.length,buildings:data.buildings.length,steering:stickSteer.value,throttle:stickDrive.value,heading:sim.heading,worldReady:true})});
+ Object.defineProperty(window,'bruDiagnostics',{get:()=>({fps,calls:view.drawCalls,triangles:view.triangles,position:sim.p.slice(),speed:sim.speed,completed:sim.stats.completed,cash:sim.stats.cash,phase:sim.phase,active:sim.active?.service,target:sim.target!==null?data.nodes[sim.target]:null,roadCount:data.roads.length,buildings:data.buildings.length,steering:stickSteer.value,throttle:stickDrive.value,heading:sim.heading,cameraYaw:view.cameraYaw,worldReady:true})});
 }
 boot().catch(e=>{$('error').hidden=false;$('error').textContent='BRU: Open Roads gagal dibuka. Cuba browser WebGL yang menyokong grafik 3D. '+e.message;console.error(e)});
