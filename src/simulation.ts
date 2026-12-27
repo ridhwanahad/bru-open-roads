@@ -4,8 +4,8 @@ import {distance,Network,type Point} from './world.ts';
 export type Service='Ride'|'Food'|'Express'|'Logistics';
 export type Job={id:number,service:Service,person:Customer,from:number,to:number,pay:number,detail:string};
 export type NPC={name:Customer,job:string,home:number,work:number,shop:number,mood:string,family:string,income:number,last:string,location:number,need:string};
-export type Stats={duck:boolean,owned:number[],paint:number,tips:number,career:ReturnType<typeof career>,guided:boolean,cash:number,fuel:number,condition:number,rating:number,completed:number,car:number,company:string,history:{label:string,delta:number}[],time:number};
-export const defaults:Stats={duck:false,owned:[0],paint:0,tips:0,career:career(),guided:false,cash:100,fuel:100,condition:100,rating:5,completed:0,car:0,company:'BRU Transport',history:[],time:600};
+export type Stats={daily:{day:string,count:number},duck:boolean,owned:number[],paint:number,tips:number,career:ReturnType<typeof career>,guided:boolean,cash:number,fuel:number,condition:number,rating:number,completed:number,car:number,company:string,history:{label:string,delta:number}[],time:number};
+export const defaults:Stats={daily:{day:'',count:0},duck:false,owned:[0],paint:0,tips:0,career:career(),guided:false,cash:100,fuel:100,condition:100,rating:5,completed:0,car:0,company:'BRU Transport',history:[],time:600};
 export const people=Object.keys(customers) as Customer[];
 // Vehicle forward is +Z. A chase camera looking along +Z has screen-right at -X;
 // therefore positive player steer (right) must decrease yaw, not increase it.
@@ -51,6 +51,13 @@ export class Simulation {
     const tip=this.tipReady?3:0;
     this.stats.tips+=tip;
     this.stats.cash+=j.pay+tip;this.stats.rating=Math.round((this.stats.rating*this.stats.completed+stars)/(this.stats.completed+1)*10)/10;this.stats.completed++;
+    const day=new Date().toISOString().slice(0,10);
+    if(this.stats.daily.day!==day)this.stats.daily={day,count:0};
+    if(++this.stats.daily.count===3){
+      this.stats.cash+=10;
+      this.stats.history.unshift({label:'Daily bonus',delta:10});
+      this.events.push('Three jobs today · +BND 10');
+    }
     const xp=reward(this.stats.career,j.service,j.pay+tip,this.cleanJob,stars);
     this.stats.history.unshift({label:'BRU '+j.service+(tip?' + Hon':'') ,delta:j.pay+tip});const n=this.npcs.find(n=>n.name===j.person);if(n){n.last=line;n.mood=stars===5?'gembira':'kurang puas hati';n.location=j.to}this.events.push(j.person+' · '+line+' ★ '+stars+' · +BND '+j.pay.toFixed(2)+(tip?' + BND 3 tip':'')+' · +'+xp+' XP');this.active=null;this.chatAt=Infinity;this.target=null;this.route=[];this.generate();return true}
   spend(label:string,price:number){if(this.stats.cash<price)return false;this.stats.cash-=price;this.stats.history.unshift({label,delta:-price});return true}

@@ -24,6 +24,9 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
+        env:
+          VITE_BRU_SUPABASE_URL: ${{ vars.BRU_SUPABASE_URL }}
+          VITE_BRU_PUBLISHABLE_KEY: ${{ vars.BRU_PUBLISHABLE_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

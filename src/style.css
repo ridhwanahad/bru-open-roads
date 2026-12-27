@@ -113,3 +113,21 @@ body:has(#intro:not([hidden])) #hud>:not(#credit){visibility:hidden}
 #welcome .guidehello h2{font-size:clamp(18px,5vw,25px);margin:0 0 3px}
 #welcome .guidehello b{color:var(--gold);font-size:13px}
 @media(max-height:650px){#welcome{padding:12px}#welcome p{margin:6px 0;font-size:13px}.guidebrand{margin:0 0 6px}.guidehello{padding:7px 0;margin-bottom:6px}}
+
+#returning{max-width:440px;border:1px solid #548980;background:#092830ed;padding:18px;border-radius:16px;margin:14px 0;color:#e6f2ee;font-size:14px;line-height:1.55}
+#returning h2{margin:5px 0;color:var(--gold);font-size:clamp(16px,4.6vw,22px)}
+#tripSummary{display:block;margin-top:8px;color:var(--mint)}
+#intro:has(#returning:not([hidden])) :is(.intro-stats,.intro-card>p){display:none}
+#intro:has(#returning:not([hidden])) h1{font-size:clamp(48px,10vh,84px);margin:16px 0}
+#intro #roam{background:#10363d;color:#d1ede4;letter-spacing:0;font-size:13px;margin-top:8px}
+
+#cloud{gap:9px}
+#cloud button{padding:11px;font-size:13px}
+#cloud .secondary{color:#dcf4ee}
+#cloud [role=status]{color:var(--mint)}
+#cloud input{font-size:16px;min-width:0}
+
+#intro :is(#roam,#accountLink,#aboutGuide){justify-content:center;width:min(440px,100%);font-size:13px;padding:11px;margin:6px 0;background:#11333be6;color:#d4f1e8;letter-spacing:0}
+#intro #start{justify-content:center}
+#intro #accountLink{border:1px solid #47746c}
+#intro #aboutGuide{background:transparent;text-decoration:underline;text-underline-offset:3px}
