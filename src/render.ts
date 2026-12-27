@@ -80,7 +80,7 @@ export class View{
  // True OSM footprint meshes styled with original architecture, roof caps and facade details.
  const colors=[0xf5e4ca,0xf8efda,0xbccecf,0xe9c7ac,0xc6d6bf,0xeec5b1,0xb8c1bd];const bgs=colors.map(()=>[] as THREE.BufferGeometry[]),roofs:THREE.BufferGeometry[]=[],houseRoofs:THREE.BufferGeometry[]=[],stiltPiles:THREE.BufferGeometry[]=[];const architecture=new Architecture(net);
  const addInstance=(arr:THREE.Matrix4[],x:number,y:number,z:number,sx:number,sy:number,sz:number,rot:number)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,rot,0);dummy.updateMatrix();arr.push(dummy.matrix.clone())}
- data.buildings.forEach((b,i)=>{if(b.p.length<3)return;let h=b.h;if(b.landmark==='mosque')h=11.9;let idx=b.landmark?1:Math.floor(rand(i+21)*colors.length);const cen:Point=[b.p.reduce((n,p)=>n+p[0],0)/b.p.length,b.p.reduce((n,p)=>n+p[1],0)/b.p.length],waterHouse=b.kind==='house'&&data.water.some(poly=>inPolygon(cen,poly));const base=waterHouse?1.3:0;const wall=extrusion(b.p,h);wall.translate(0,base,0);
+ data.buildings.forEach((b,i)=>{if(b.p.length<3)return;let h=b.h;if(b.landmark==='mosque')h=11.9;let idx=b.landmark?1:Math.floor(rand(i+21)*colors.length);const cen:Point=[b.p.reduce((n,p)=>n+p[0],0)/b.p.length,b.p.reduce((n,p)=>n+p[1],0)/b.p.length],waterHouse=!b.landmark&&net.onWater(cen);const base=waterHouse?1.3:0;const wall=extrusion(b.p,h);wall.translate(0,base,0);
  const heights=wall.getAttribute('position'),shading=[];
  for(let v=0;v<heights.count;v++){
    const f=.61+.39*Math.min(1,heights.getY(v)/4);
@@ -89,7 +89,7 @@ export class View{
  wall.setAttribute('color',new THREE.Float32BufferAttribute(shading,3));
  bgs[idx].push(wall);
  architecture.add(b,i,base);
- if(b.kind==='house'){
+ if(waterHouse||b.kind==='house'){
    const verts:number[]=[],ridge=hip(b.p);
    const eave=h+base;
    if(ridge){
@@ -103,7 +103,12 @@ export class View{
    }
    const geo=new THREE.BufferGeometry();
    geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
-   geo.computeVertexNormals();houseRoofs.push(geo);
+   geo.computeVertexNormals();
+   const tint=new THREE.Color([0xa3503e,0x537d80,0x9b6149,0x516c76,0xb74936,0x8f896b][i%6]);
+   const shades:number[]=[];
+   for(let j=0;j<verts.length;j+=3)shades.push(tint.r,tint.g,tint.b);
+   geo.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
+   houseRoofs.push(geo);
    if(waterHouse)for(const p of b.p){
      const pole=new THREE.CylinderGeometry(.12,.15,1.5,6);
      pole.translate(p[0],.70,p[1]);stiltPiles.push(pole);
@@ -111,7 +116,7 @@ export class View{
  }else roofs.push(flat(b.p,h+.04));
  });
  architecture.finish(this.scene,this.chunks);
- const wallTex=noiseTexture('#e6ded0','stucco');wallTex.repeat.set(.25,.25);bgs.forEach((gs,i)=>batch(gs,new THREE.MeshStandardMaterial({color:colors[i],vertexColors:true,map:wallTex,roughness:.94})));batch(roofs,mat(0x777b74));batch(houseRoofs,new THREE.MeshStandardMaterial({color:0x8c5340,side:THREE.DoubleSide,roughness:.94}));batch(stiltPiles,mat(0x594d38));
+ const wallTex=noiseTexture('#e6ded0','stucco');wallTex.repeat.set(.25,.25);bgs.forEach((gs,i)=>batch(gs,new THREE.MeshStandardMaterial({color:colors[i],vertexColors:true,map:wallTex,roughness:.94})));batch(roofs,mat(0x777b74));batch(houseRoofs,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.94}));batch(stiltPiles,mat(0x594d38));
  const inst=(geo:THREE.BufferGeometry,m:THREE.Material,mats:THREE.Matrix4[])=>{const tiles=new Map<string,THREE.Matrix4[]>();for(const x of mats){const [a,b]=[Math.floor(x.elements[12]/135),Math.floor(x.elements[14]/135)],k=a+':'+b;const v=tiles.get(k)??[];v.push(x);tiles.set(k,v)}for(const [k,list] of tiles){const o=new THREE.InstancedMesh(geo,m,list.length);list.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere();this.scene.add(o);const [x,z]=k.split(':').map(Number);this.chunks.push({mesh:o,x:(x+.5)*135,z:(z+.5)*135})}};
  // Hand-authored landmark silhouettes from official and visual references.
  addBruneiLandmarks(this.scene,data);this.updateSigns=streetSigns(net,this.scene);

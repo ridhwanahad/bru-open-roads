@@ -76,7 +76,7 @@ export class Architecture{
   add(building:Building,id:number,base:number){
     const {p,h,kind,landmark}=building;
     if(landmark==='mosque')return;
-    const house=kind==='house',museum=landmark==='museum';
+    const house=base>0||kind==='house',museum=landmark==='museum';
     const levels=Math.max(1,Math.round((h-1.8)/2.24));
     const floor=h/levels;
     const faces=frontages(p,this.net);
@@ -129,7 +129,8 @@ export class Architecture{
       }
       if(museum){
         trim(13,h-.64,h+.08,.23);
-        if(depth>1)trim(13,2.96,3.26,depth);
+        trim(13,3.02,3.27,depth>1?depth:.32);
+        trim(13,.06,.52,.22);
       }else if(house){
         trim(id%2?14:15,h-.17,h,.27);
         if(face===porch){
@@ -140,7 +141,11 @@ export class Architecture{
         }
       }else{
         trim(13,h-.11,h+.24,.21);
-        if(street&&depth>0)trim(style%2?15:14,floor-.29,floor-.08,depth);
+        if(street&&depth>0){
+          trim(style%2?15:14,floor-.29,floor-.08,depth);
+          // Paved five-foot way along the sheltered shop row.
+          trim(13,.005,.11,depth);
+        }
         if(street&&style!==1)for(let f=1;f<levels;f++)trim(13,f*floor-.07,f*floor+.08,.25);
       }
     }

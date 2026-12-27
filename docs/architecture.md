@@ -11,6 +11,6 @@ These are original, stylised exterior models. Road geometry, building outlines a
 
 ## Limits and checks
 
-The travel photos are visual references, not surveys. Shop identities, storeys, colours and decorative details are estimates. The map importer groups most non-residential footprints as commercial. This update does not assert individual business names or add new destinations. Only eligible four-sided houses get hip ridges. Complex roofs retain the previous fallback. The decorative canopy and porch geometry does not change collision footprints.
+The travel photos are visual references, not surveys. Shop identities, storeys, colours and decorative details are estimates. The map importer groups most non-residential footprints as commercial. This update does not assert individual business names or add new destinations. Water-centred buildings without a landmark tag use stilt architecture regardless of the generic map category. Only eligible four-sided houses and stilt buildings get hip ridges. Complex roofs retain the previous fallback. The decorative canopy and porch geometry does not change collision footprints.
 
 Run TypeScript and the Node tests, then run tests/map.cjs against the preview on port 4174. In a browser check the lagoon, Jalan Sultan, museum, Waterfront and river homes in daylight and rain. Check that the covered walks leave the carriageway open.

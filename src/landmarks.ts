@@ -86,7 +86,9 @@ function mosque(position:Point){const g=new THREE.Group();g.position.set(positio
  for(let i=0;i<7;i++){palm(g,-21+i*7,16.3,5.0);palm(g,-21+i*7,-16.3,4.6)}
  return g;
 }
-function museum(position:Point){const g=new THREE.Group();g.position.set(position[0],0,position[1]);const glass=mat(0x46858d),red=mat(0xb33635);cyl(g,pale,16,16,8,0,4,0,48);cyl(g,glass,16.1,16.1,2.8,0,5.5,0,48);cyl(g,pale,16.4,16.4,.66,0,7.4,0,48);cyl(g,red,16.1,16.1,1.6,0,8.35,0,48);
+function museum(position:Point){const g=new THREE.Group();g.position.set(position[0],2.35,position[1]);
+ // Raise the glazed drum above the mapped roof of the surrounding wings.
+ cyl(g,pale,16,16,2.4,0,-1.16,0,48);const glass=mat(0x46858d),red=mat(0xb33635);cyl(g,pale,16,16,8,0,4,0,48);cyl(g,glass,16.1,16.1,2.8,0,5.5,0,48);cyl(g,pale,16.4,16.4,.66,0,7.4,0,48);cyl(g,red,16.1,16.1,1.6,0,8.35,0,48);
  // White scallops on the red band and a recessed ribbon of glazing.
  for(let i=0;i<64;i++){
    const a=i*Math.PI/32;

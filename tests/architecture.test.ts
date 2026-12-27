@@ -44,7 +44,11 @@ test('Canopy projections stay outside mapped traffic lanes',()=>{
 
 test('All building tiles have valid texture coordinates and finite, nonzero triangles',()=>{
   const architecture=new Architecture(net);
-  data.buildings.forEach((b,i)=>architecture.add(b,i,b.kind==='house'?1.3:0));
+  data.buildings.forEach((b,i)=>{
+    const center:Point=[0,0];
+    for(const [x,z] of b.p){center[0]+=x/b.p.length;center[1]+=z/b.p.length}
+    architecture.add(b,i,!b.landmark&&net.onWater(center)?1.3:0);
+  });
   assert.ok(architecture.tiles.size>0);
   for(const {positions:p,uv,index} of architecture.tiles.values()){
     assert.equal(uv.length*3,p.length*2);
