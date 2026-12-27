@@ -90,7 +90,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    cloud.visit(sim.active?'pickup':'drop');
    if(!sim.active){
      finishGuide();
-     if(enabled&&sim.stats.completed===3)sim.events.push('Sayang progress kita ani! · Career → Back up my career');
+     if(enabled&&!cloud.connected&&sim.stats.completed===3)sim.events.push('Sayang progress kita ani! · Career → Back up my career');
    }assisted=false;update();persist();if(opened)panel()}}
  function setAssist(){if(!sim.active){toast(tr('Pilih job dulu ah.','Choose a job first.','Pilih tugasan dahulu.'));return}assisted=!assisted;update()}
  function open(){persist();opened=true;$('drawer').hidden=false;resetInput();panel()}
@@ -120,6 +120,11 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    finishGuide();$('start').click();
  };
  $('aboutGuide').onclick=()=>welcome(true);
+ $('accountLink').hidden=!enabled;
+ $('accountLink').onclick=()=>{
+   $('start').click();tab='career';open();
+   $('cloud').scrollIntoView({block:'start'});
+ };
  $('freeDrive').onclick=()=>{finishGuide();welcome(false);$('start').click()};
  $('start').onclick=()=>{
    if(!$('welcome').hidden){lesson=0;sim.stats.guided=false;persist()}

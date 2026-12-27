@@ -114,6 +114,7 @@ export class Cloud {
     });
   }
   cancel(){this.run=undefined;this.syncing=false}
+  get connected(){return !!this.account}
   get badge(){return this.run?' · Ranked '+Math.min(3,Math.max(0,this.run.step-1))+'/3':''}
   private board:Entry[]|null=null;
   private period='';
@@ -132,7 +133,7 @@ export class Cloud {
     };
     const a=this.account;
     line(a?alias(a.id):'Back up my career','h3');
-    if(!enabled){line('Saved on this device · cloud registration is not active yet.');return}
+    if(!enabled){line('Local career · cloud registration is not active yet.');return}
     if(this.note)line(this.note).setAttribute('role','status');
     if(this.busy)return;
     if(!a){

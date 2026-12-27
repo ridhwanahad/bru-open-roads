@@ -1,7 +1,7 @@
 # BRU: Open Roads
-**Early access 0.4.0 | Bandar Seri Begawan**
+**Early access 0.5.0 | Bandar Seri Begawan**
 
-An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. No paid backend, external API calls at runtime, or real-money purchases.
+An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. Guest driving requires no paid service, external API or real-money purchase.
 
 ## Run
 Requires Node 24+ and a WebGL2-capable browser.
@@ -16,7 +16,7 @@ npx tsc --noEmit
 npm test
 ```
 
-Drive with **WASD or arrow keys**, Space to brake, E to collect/deliver, P to open phone, C to toggle camera, G to toggle GPS assist after accepting a job. Touchscreen pedals and steering appear on mobile. Accept a job on the phone, follow the GPS route, slow/stop within the green marker, then collect and deliver. GPS assistance follows the road graph as an accessibility aid. Phone controls manage earnings, vehicle upgrades, fuel, repair, company name, weather/time and audio. This build stores progress locally; missions reset on reload.
+Drive with **WASD or arrow keys**, Space to brake, E to collect/deliver, P to open phone, C to toggle camera, G to toggle GPS assist after accepting a job. Touchscreen pedals and steering appear on mobile. Accept a job on the phone, follow the GPS route, slow/stop within the green marker, then collect and deliver. GPS assistance follows the road graph as an accessibility aid. Phone controls manage earnings, vehicle upgrades, fuel, repair, company name, weather/time and audio. Choose Continue Driving after refreshing to return to the last checkpoint.
 
 ## Geographic scope
 The game uses a 27 December 2026 OpenStreetMap extract around central Bandar Seri Begawan (4.881–4.900°N, 114.931–114.946°E). The road geometry and building footprints are projected at 70% geographic distance; rendering includes 2,986 road segments, navigable graph 2,657 nodes / 2,938 edges, and 726 building footprints. Roads maintain their relative placement and names where present; fictional service locations are snapped to mutually routable nodes. Two complete river multipolygons provide further authentic shorelines. Separate Copernicus DEM samples add scenic relief, while road/river/building corridors remain flattened for arcade play. Landmark models include a detailed mosque exterior, lagoon reflection, Royal Regalia dome, and sculptural turquoise clock. Building heights, road widths, materials, foliage and landmark models are original stylisations. It is not a navigation product. OSM attribution and source database license are in [public/data/LICENSE.md](public/data/LICENSE.md).
@@ -55,7 +55,7 @@ On first drive follow the objective prompts or select Skip. Open Telefon → Car
 
 Rookie starts at 0 XP, Bronze 150, Silver 500, Gold 1200, Platinum 2500, Diamond 5000 and Elite 10000. Previous jobs count for 100 XP each. New records and bonus tracking begin with this version. Existing drivers with completed jobs can replay the tutorial from Career.
 
-See [online proposal](ONLINE.md) for the approval-dependent account, cloud save and ranking design. No online services are active.
+See [online setup and limitations](ONLINE.md). Accounts, cloud saves and ranked rides require a separate configured Supabase project.
 
 [Gameplay screenshots, test results and limitations](docs/v0.3/README.md)
 
@@ -81,3 +81,11 @@ For a standalone guest copy, build and run `python3 scripts/make-offline.py /tmp
 - Customers have portraits, greetings and trip banter. The updated scene adds building shade, twilight colours, palm fronds, tinted vehicle glass and brake lights. Navigation stays on the map.
 
 [Gameplay captures and QA notes](docs/v0.4/README.md)
+
+### v0.5.0 · Continue Driving
+
+- Local saves keep the wallet, XP, garage, vehicle position, direction, time, weather, sound and language together. The phone, job transitions, page hiding and a four-second timer trigger checkpoints. Only use one active tab per career.
+- Continue restores the tutorial step, customer, fare, job timer, tips, impact status and GPS destination. Speed and assisted driving start off for safety. Tap GPS bantuan to resume assisted driving. Leave job abandons the unfinished fare after confirmation.
+- Finish three jobs per UTC day to collect BND 10 once. The local challenge uses the device clock. It never contributes to ranked points.
+- Older saves keep career progress. Before the first new checkpoint there is no previous location to recover. If the saved location or route references are invalid, the wallet and career can still load at the starting point.
+- Optional cloud registration is in **Telefon → Career** when [configured](ONLINE.md). The regular guest build sends no requests to Supabase.

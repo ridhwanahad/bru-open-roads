@@ -24,6 +24,10 @@ const assert=require('node:assert/strict');
     assert.equal(after.cash,before.cash);
     assert.match(await p.innerText('#start'),/Continue Driving/);
     await p.screenshot({path:'screenshots/continue.png'});
+    if(process.env.REVIEW_CONTINUE){
+      const capture=await p.screenshot({type:'jpeg',quality:64});
+      console.log('Resume review '+capture.toString('base64'));
+    }
     // Remove only the primary record on the idle title screen. No pagehide
     // rewrite is allowed to conceal a broken IndexedDB fallback.
     await p.evaluate(()=>localStorage.setItem('bru-open-roads-v1','broken'));

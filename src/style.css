@@ -126,3 +126,8 @@ body:has(#intro:not([hidden])) #hud>:not(#credit){visibility:hidden}
 #cloud .secondary{color:#dcf4ee}
 #cloud [role=status]{color:var(--mint)}
 #cloud input{font-size:16px;min-width:0}
+
+#intro :is(#roam,#accountLink,#aboutGuide){justify-content:center;width:min(440px,100%);font-size:13px;padding:11px;margin:6px 0;background:#11333be6;color:#d4f1e8;letter-spacing:0}
+#intro #start{justify-content:center}
+#intro #accountLink{border:1px solid #47746c}
+#intro #aboutGuide{background:transparent;text-decoration:underline;text-underline-offset:3px}

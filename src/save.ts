@@ -9,12 +9,13 @@ export function migrate(s:Stats):Stats {
   for(const key of Object.keys(clean) as (keyof Stats)[]){
     if(Object.hasOwn(s,key))Object.assign(clean,{[key]:s[key]});
   }
-  return {...clean,car,owned:[...new Set([0,...owned,car])],paint,tips:Number.isSafeInteger(s.tips)?s.tips:0,career:s.career??career(s.completed),guided:s.guided??(s.completed>0)};
+  const daily=s.daily&&typeof s.daily.day==='string'&&Number.isSafeInteger(s.daily.count)&&s.daily.count>=0?s.daily:{day:'',count:0};
+  return {...clean,daily,car,owned:[...new Set([0,...owned,car])],paint,tips:Number.isSafeInteger(s.tips)?s.tips:0,career:s.career??career(s.completed),guided:s.guided??(s.completed>0)};
 }
 const KEY='bru-open-roads-v1';
 export function valid(v:unknown):v is Stats{return !!v&&typeof v==='object'&&Number.isFinite((v as Stats).cash)&&(v as Stats).cash>=0
   &&Number.isSafeInteger((v as Stats).completed)&&(v as Stats).completed>=0
-  &&Array.isArray((v as Stats).history)&&typeof (v as Stats).company==='string'
+  &&Array.isArray((v as Stats).history)&&(v as Stats).history.every(h=>h&&typeof h.label==='string'&&Number.isFinite(h.delta))&&typeof (v as Stats).company==='string'
   &&['fuel','condition','rating','car','time'].every(k=>Number.isFinite((v as Record<string,unknown>)[k]))
   &&(!(v as Stats).career||Array.isArray((v as Stats).career.services)&&Number.isSafeInteger((v as Stats).career.xp))}
 
