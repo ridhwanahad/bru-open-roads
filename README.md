@@ -65,3 +65,10 @@ Tap the minimap or press M to pause and view the district. Escape or ✕ closes 
 [Driving view](docs/v0.3/navigation.png) · [Mobile overview](docs/v0.3/atlas.png)
 
 Run `node tests/map.cjs` against the production preview on port 4174 to exercise keyboard and touch map controls during a Waterfront delivery.
+
+### First drive and customers
+First-time guests see [Welcome to Bandar](docs/v0.3/welcome.png) before driving. Choose Start guided drive or Skip tutorial. Returning players can use Welcome guide on the title screen or Telefon → Career → Replay Tutorial in game.
+
+[Job offers](docs/v0.3/customers.png) show each resident’s personality and request. Patient customers allow more time. Fussy, careful and nervous customers lower their rating after a collision. All services keep their quoted BND fare. Ratings affect five-star XP and records.
+
+For a standalone guest copy, build and run `python3 scripts/make-offline.py /tmp/BRU.html`. Open the HTML in a WebGL2 browser. Local file saves are browser-dependent and separate from the hosted game. Test with `TEST_URL=file:///tmp/BRU.html node tests/welcome.cjs`.

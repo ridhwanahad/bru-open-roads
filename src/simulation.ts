@@ -1,11 +1,12 @@
+import {customers,feedback,type Customer} from './customers.ts';
 import {career,reward} from './career.ts';
 import {distance,Network,type Point} from './world.ts';
 export type Service='Ride'|'Food'|'Express'|'Logistics';
-export type Job={id:number,service:Service,person:string,from:number,to:number,pay:number,detail:string};
-export type NPC={name:string,job:string,home:number,work:number,shop:number,mood:string,family:string,income:number,last:string,location:number,need:string};
+export type Job={id:number,service:Service,person:Customer,from:number,to:number,pay:number,detail:string};
+export type NPC={name:Customer,job:string,home:number,work:number,shop:number,mood:string,family:string,income:number,last:string,location:number,need:string};
 export type Stats={career:ReturnType<typeof career>,guided:boolean,cash:number,fuel:number,condition:number,rating:number,completed:number,car:number,company:string,history:{label:string,delta:number}[],time:number};
 export const defaults:Stats={career:career(),guided:false,cash:100,fuel:100,condition:100,rating:5,completed:0,car:0,company:'BRU Transport',history:[],time:600};
-export const people=['Amin','Farah','Hadi','Murni','Iman','Nadia','Hakim','Aisyah','Rafi','Nina','Danish','Suri'];
+export const people=Object.keys(customers) as Customer[];
 // Vehicle forward is +Z. A chase camera looking along +Z has screen-right at -X;
 // therefore positive player steer (right) must decrease yaw, not increase it.
 export const steeringYawDelta=(steer:number,speed:number,dt:number)=>{const v=Math.abs(speed);if(v<.22)return 0;const rate=Math.min(.95,.15+v*.115)/(1+Math.max(0,v-6)*.075);return -steer*dt*rate*(speed<0?-1:1)};
@@ -18,10 +19,11 @@ export class Simulation {
   choose(id:number){if(this.active)return false;const j=this.jobs.find(j=>j.id===id);if(!j)return false;this.active=j;this.cleanJob=true;this.phase='pickup';this.lastJobTime=this.now;this.target=this.stopNode(j.from);this.refreshRoute();this.events.push(j.service==='Ride'?'Assalamualaikum, boleh ambil aku sini?':j.service==='Food'?'Sekajap ah, alum siap makanannya.':'Bah, barang sudah ready.');return true}
   decline(id:number){this.jobs=this.jobs.filter(j=>j.id!==id);if(!this.jobs.length)this.generate()}
   refreshRoute(){this.route=this.target===null?[]:this.net.route(this.net.nearestNode(this.p),this.target)}
-  interact(){if(!this.active||this.target===null||distance(this.p,this.net.data.nodes[this.target])>12||Math.abs(this.speed)>4)return false;const j=this.active;if(this.phase==='pickup'){this.phase='drop';this.target=this.stopNode(j.to);this.refreshRoute();this.events.push(j.service==='Ride'?'Bah, jalan tah.':'Sudah ambil, hati-hati di jalan ah.');return true}
-    const duration=this.now-this.lastJobTime,stars=Math.max(3,5-(duration>260?.5:0)-(this.stats.condition<65?1:0));this.stats.cash+=j.pay;this.stats.rating=Math.round((this.stats.rating*this.stats.completed+stars)/(this.stats.completed+1)*10)/10;this.stats.completed++;
+  interact(){if(!this.active||this.target===null||distance(this.p,this.net.data.nodes[this.target])>12||Math.abs(this.speed)>4)return false;const j=this.active;if(this.phase==='pickup'){this.phase='drop';this.target=this.stopNode(j.to);this.refreshRoute();this.events.push(j.person+' · '+customers[j.person].request);return true}
+    const {stars,line}=feedback(j.person,this.now-this.lastJobTime,this.cleanJob,this.stats.condition);
+    this.stats.cash+=j.pay;this.stats.rating=Math.round((this.stats.rating*this.stats.completed+stars)/(this.stats.completed+1)*10)/10;this.stats.completed++;
     const xp=reward(this.stats.career,j.service,j.pay,this.cleanJob,stars);
-    this.stats.history.unshift({label:'BRU '+j.service,delta:j.pay});const n=this.npcs.find(n=>n.name===j.person);if(n){n.last='Dihantar oleh kita';n.mood='gembira';n.location=j.to}this.events.push('Terima kasih ah! +BND '+j.pay.toFixed(2)+' · +'+xp+' XP');this.active=null;this.target=null;this.route=[];this.generate();return true}
+    this.stats.history.unshift({label:'BRU '+j.service,delta:j.pay});const n=this.npcs.find(n=>n.name===j.person);if(n){n.last=line;n.mood=stars===5?'gembira':'kurang puas hati';n.location=j.to}this.events.push(j.person+' · '+line+' ★ '+stars+' · +BND '+j.pay.toFixed(2)+' · +'+xp+' XP');this.active=null;this.target=null;this.route=[];this.generate();return true}
   spend(label:string,price:number){if(this.stats.cash<price)return false;this.stats.cash-=price;this.stats.history.unshift({label,delta:-price});return true}
   service(kind:'fuel'|'repair'){const price=kind==='fuel'?Math.ceil((100-this.stats.fuel)*.22):Math.ceil((100-this.stats.condition)*.4);if(!price||!this.spend(kind==='fuel'?'Minyak':'Baik pulih',price))return false;if(kind==='fuel')this.stats.fuel=100;else this.stats.condition=100;return true}
   buy(car:number){if(car<=this.stats.car||!cars[car]||!this.spend(cars[car].name,cars[car].price))return false;this.stats.car=car;return true}

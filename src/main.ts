@@ -1,3 +1,4 @@
+import {customers} from './customers.ts';
 import {createMap,routeMetres} from './map.ts';
 import './style.css';
 import {Network,distance,type WorldData,type Point} from './world.ts';
@@ -41,12 +42,23 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  function open(){opened=true;$('drawer').hidden=false;resetInput();panel()}
  function close(){opened=false;$('drawer').hidden=true;resetInput()}
  function toggle(){opened?close():open()}
- $('start').onclick=()=>{running=true;view.beginDrive();$('intro').hidden=true;audioStart();toast('Assalamualaikum! Bah, jalan tah.');update()}
+ function welcome(show:boolean){
+   $('welcome').hidden=!show;
+   $('aboutGuide').hidden=show;
+   $('start').textContent=show?'Start guided drive →':'MULA MEMANDU →';
+   $('intro').scrollTop=0;
+ }
+ welcome(!sim.stats.guided);
+ $('aboutGuide').onclick=()=>welcome(true);
+ $('freeDrive').onclick=()=>{finishGuide();welcome(false);$('start').click()};
+ $('start').onclick=()=>{
+   if(!$('welcome').hidden){lesson=0;sim.stats.guided=false;save(sim.stats)}
+   running=true;view.beginDrive();$('intro').hidden=true;audioStart();toast('Assalamualaikum! Bah, jalan tah.');update()}
  $('phone').onclick=toggle;$('close').onclick=close;$('cam').onclick=()=>view.toggleCamera();$('action').onclick=doAction;$('assist').onclick=setAssist;
  $('recover').onclick=()=>{sim.recover();view.beginDrive();toast(tr('Kereta dipulihkan ke jalan.','Recovered to road.'));};
  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab!;panel()});
  const mapping:Record<string,string>={w:'up',arrowup:'up',s:'down',arrowdown:'down',a:'left',arrowleft:'left',d:'right',arrowright:'right',' ':'brake'};
- addEventListener('keydown',e=>{if(atlas.open)return;if(e.key.toLowerCase()==='m'&&!(e.target as HTMLElement).matches('input,select'))showMap();if((e.target as HTMLElement)?.matches('input,select'))return;let k=e.key.toLowerCase();if(mapping[k]){e.preventDefault();keys.add(mapping[k]);mobileInput=false;if(assisted)assisted=false}if(e.repeat)return;if(k==='p')toggle();if(k==='c')view.toggleCamera();if(k==='e')doAction();if(k==='escape')close();if(k==='g')setAssist()});
+ addEventListener('keydown',e=>{if(!running||atlas.open)return;if(e.key.toLowerCase()==='m'&&!(e.target as HTMLElement).matches('input,select'))showMap();if((e.target as HTMLElement)?.matches('input,select'))return;let k=e.key.toLowerCase();if(mapping[k]){e.preventDefault();keys.add(mapping[k]);mobileInput=false;if(assisted)assisted=false}if(e.repeat)return;if(k==='p')toggle();if(k==='c')view.toggleCamera();if(k==='e')doAction();if(k==='escape')close();if(k==='g')setAssist()});
  addEventListener('keyup',e=>keys.delete(mapping[e.key.toLowerCase()]));
  const stickSteer=bindJoystick($('steer-stick'),'x',()=>{if(running&&!opened){assisted=false;mobileInput=true}});
  const stickDrive=bindJoystick($('drive-stick'),'y',()=>{if(running&&!opened){assisted=false;mobileInput=true}});
@@ -55,7 +67,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  function panel(){document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.tab===tab));const p=$('panel');if(tab==='career'){
    p.innerHTML=profile(sim.stats);
    $('replay').onclick=()=>{lesson=0;sim.stats.guided=false;tab='jobs';close();update();save(sim.stats)};
- }else if(tab==='jobs'){p.innerHTML=sim.active?'<div class="job"><span class="eyebrow">JOB AKTIF</span><h3>BRU '+sim.active.service+'</h3><p>'+safe(data.stops[sim.active.from].name)+' → '+safe(data.stops[sim.active.to].name)+'</p><p>'+tr('Memandu ke penanda hijau, berhenti, kemudian tekan E.','Drive to the green marker, stop, then press E.')+'</p><button class="primary" id="resume">'+tr('Sambung memandu','Resume driving')+'</button></div>':sim.jobs.map(j=>'<div class="job"><div class="head"><span>BRU '+j.service+'</span><span>BND '+j.pay.toFixed(2)+'</span></div><h3>'+safe(j.person)+' · '+safe(j.detail)+'</h3><p>'+safe(data.stops[j.from].name)+' → '+safe(data.stops[j.to].name)+'</p><div class="row"><button class="primary" data-accept="'+j.id+'">'+tr('Terima','Accept')+'</button><button data-decline="'+j.id+'">'+tr('Tolak','Decline')+'</button></div></div>').join('');if(!sim.stats.guided&&!sim.active)p.insertAdjacentHTML('afterbegin','<p>Tap Terima to accept a job. Use GPS to reach the green marker.</p>');
+ }else if(tab==='jobs'){p.innerHTML=sim.active?'<div class="job"><span class="eyebrow">JOB AKTIF</span><h3>BRU '+sim.active.service+'</h3><p>'+sim.active.person+' · '+customers[sim.active.person].trait+'</p><p>'+safe(data.stops[sim.active.from].name)+' → '+safe(data.stops[sim.active.to].name)+'</p><p>'+tr('Memandu ke penanda hijau, berhenti, kemudian tekan E.','Drive to the green marker, stop, then press E.')+'</p><button class="primary" id="resume">'+tr('Sambung memandu','Resume driving')+'</button></div>':sim.jobs.map(j=>'<div class="job"><div class="head"><span>BRU '+j.service+'</span><span>BND '+j.pay.toFixed(2)+'</span></div><h3>'+safe(j.person)+' · '+safe(j.detail)+'</h3><p class="voice">'+customers[j.person].trait+' · “'+safe(customers[j.person].request)+'”</p><p>'+safe(data.stops[j.from].name)+' → '+safe(data.stops[j.to].name)+'</p><div class="row"><button class="primary" data-accept="'+j.id+'">'+tr('Terima','Accept')+'</button><button data-decline="'+j.id+'">'+tr('Tolak','Decline')+'</button></div></div>').join('');if(!sim.stats.guided&&!sim.active)p.insertAdjacentHTML('afterbegin','<p>Tap Terima to accept a job. Use GPS to reach the green marker.</p>');
  p.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(b=>b.onclick=()=>{if(sim.choose(Number(b.dataset.accept))){close();update()}});p.querySelectorAll<HTMLButtonElement>('[data-decline]').forEach(b=>b.onclick=()=>{sim.decline(Number(b.dataset.decline));panel()});p.querySelector<HTMLButtonElement>('#resume')?.addEventListener('click',close)}
  else if(tab==='garage'){p.innerHTML='<p class="paneltext">'+tr('Servis dan naik taraf kereta.','Service and upgrade your vehicles.')+'</p>'+cars.map((c,i)=>'<div class="job"><div class="head"><span>'+c.name+'</span><span>'+ (i===sim.stats.car?'AKTIF':i<sim.stats.car?'UPGRADE LAMA':'BND '+c.price)+'</span></div><p>'+c.top+' km/j · Simulasi arcade</p>'+(i>sim.stats.car?'<button data-buy="'+i+'">Beli / upgrade</button>':'')+'</div>').join('')+'<div class="job"><button id="refuel">Isi minyak · BND '+Math.ceil((100-sim.stats.fuel)*.22)+'</button><button id="repair">Baik pulih · BND '+Math.ceil((100-sim.stats.condition)*.4)+'</button></div>';p.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach(b=>b.onclick=()=>{toast(sim.buy(Number(b.dataset.buy))?'Kereta baru sudah dibeli!':'Duit alum cukup.');save(sim.stats);panel()});p.querySelector('#refuel')?.addEventListener('click',()=>{toast(sim.service('fuel')?'Minyak penuh!':'Minyak penuh atau duit inda cukup.');save(sim.stats);panel()});p.querySelector('#repair')?.addEventListener('click',()=>{toast(sim.service('repair')?'Kereta sudah baik.':'Tiada kerosakan atau duit inda cukup.');save(sim.stats);panel()})}
  else if(tab==='company'){p.innerHTML='<div class="job"><span class="eyebrow">SYARIKAT</span><div class="paneltext"><label>Nama syarikat <input id="company" maxlength="32" value="'+safe(sim.stats.company)+'"></label><p><b>BND '+sim.stats.cash.toFixed(2)+'</b> · ★ '+sim.stats.rating+' · '+sim.stats.completed+' job</p></div></div><h3>Transaksi</h3>'+sim.stats.history.slice(0,15).map(h=>'<div class="job"><div class="head"><span>'+safe(h.label)+'</span><span>'+ (h.delta>0?'+':'')+h.delta.toFixed(2)+'</span></div></div>').join('')+'<p class="paneltext">Fleet dan pekerja NPC: dirancang untuk versi seterusnya.</p>';p.querySelector<HTMLInputElement>('#company')!.onchange=e=>{sim.stats.company=(e.target as HTMLInputElement).value||'BRU Transport';save(sim.stats)}}

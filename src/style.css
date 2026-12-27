@@ -49,3 +49,13 @@ nav{flex-wrap:wrap}#skip{padding:5px;font-size:12px}progress{accent-color:var(--
 #dismiss{float:right;padding:8px 12px}
 #overview{display:block;width:100%;border-radius:10px;margin:6px 0}
 #atlas small{font-size:11px}
+#intro{overflow:auto;align-items:safe center}
+#intro:has(#welcome:not([hidden])) :is(.intro-stats,h1,.intro-card>p,.stamp),#welcome[hidden]~#freeDrive{display:none}
+#welcome{max-width:440px;background:#0b262ef2;padding:18px;border-radius:16px;border:1px solid #5c9285;margin-bottom:10px}
+#welcome h2{margin:6px 0 14px;font-size:28px}
+#welcome p{font-size:14px;line-height:1.45;margin:10px 0;font-weight:400}
+#welcome b,.voice{color:var(--mint)}
+#intro #freeDrive,#intro #aboutGuide{background:#112f38;color:white;letter-spacing:0;font-size:14px;margin:6px 0;padding:11px 16px}
+#intro #start,#intro #freeDrive{width:min(440px,100%)}
+#dialog{width:max-content;white-space:normal}
+@media(max-width:600px){#dialog{top:265px;bottom:auto;max-width:92vw}}

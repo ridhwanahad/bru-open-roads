@@ -78,3 +78,19 @@ test('Waterfront distance uses the routed graph and geographic scale',()=>{
   s.interact();
   assert.ok(routeMetres(s)>distance(s.p,data.nodes[s.target!])/data.metadata.scale);
 });
+
+import {customers,feedback} from '../src/customers.ts';
+test('Each customer has a distinct voice and responds to service quality',()=>{
+  assert.equal(new Set(Object.values(customers).map(c=>c.request)).size,12);
+  assert.equal(feedback('Amin',220,false,100).stars,5);
+  assert.equal(feedback('Farah',220,false,100).stars,4);
+  assert.equal(feedback('Hadi',220,true,100).stars,4.5);
+  assert.equal(feedback('Suri',220,true,100).stars,5);
+  const s=new Simulation(net);
+  s.choose(s.jobs[1].id);
+  s.cleanJob=false;
+  for(let i=0;i<2;i++){s.p=data.nodes[s.target!];assert.ok(s.interact())}
+  assert.equal(s.stats.rating,4);
+  assert.equal(s.stats.career.perfect,0);
+  assert.ok(s.events.at(-1)?.includes(customers.Farah.impact));
+});
