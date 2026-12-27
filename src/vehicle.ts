@@ -19,6 +19,7 @@ function cabin(rows:Section[]){
   return geo;
 }
 
+const litLens=new T.Color(0xfff5dc);
 const finish=(color:number,roughness=.45)=>new T.MeshStandardMaterial({color,roughness});
 export class DriverCar extends T.Group{
   shell=new T.Group();
@@ -148,7 +149,7 @@ export class DriverCar extends T.Group{
     }
   }
 
-  update(sim:Simulation,dt:number){
+  update(sim:Simulation,dt:number,night:number){
     this.duck.visible=sim.stats.duck;
     if(this.duck.visible){
       this.duck.rotation.z=sim.steerInput*.39+Math.sin(sim.now*6)*.1;
@@ -156,7 +157,8 @@ export class DriverCar extends T.Group{
       this.duck.scale.setScalar(1+.24*Math.max(0,1-(sim.now-sim.lastHonk)*3));
     }
     this.paint.color.set(paints[sim.stats.paint]||cars[this.index].color);
-    this.tail.color.set(sim.braking?0xff4331:0x981920);
+    this.lamps.color.set(0xc2d1d6).lerp(litLens,night).multiplyScalar(1+night*2);
+    this.tail.color.set(sim.braking?0xff4331:0x981920).multiplyScalar(sim.braking?3.2:1+night*1.65);
     this.reverse.color.set(sim.speed<-.1?0xfffdd7:0x763c32);
     const speed=sim.speed;
     for(const w of this.wheels){

@@ -28,9 +28,19 @@ function smallTower(g:THREE.Group,x:number,z:number,height:number,starting=0){
  lathe(g,gold,[[0,0],[1.24,0],[1.32,.23],[1.16,.67],[.73,1.03],[.25,1.24],[0,1.55]],x,starting+height+1.3,z,20);
  cyl(g,gold,.025,.09,.65,x,starting+height+3.0,z,8);
 }
+const lantern=new THREE.MeshStandardMaterial({color:0xffe9aa,emissive:0xeed491,roughness:.32});
+export function lightLandmarks(night:number){
+  gold.emissiveIntensity=.14+night*2.8;
+  lantern.emissiveIntensity=night*3;
+  dark.emissive.setHex(0xffb45a);dark.emissiveIntensity=.62*night;
+  for(const m of [cream,pale]){
+    m.emissive.setHex(0xffdfa0);
+    m.emissiveIntensity=night*.17;
+  }
+}
 function lamp(g:THREE.Group,x:number,z:number){
  cyl(g,mat(0x243c32),.09,.13,3.6,x,1.8,z,7);
- sphere(g,new THREE.MeshStandardMaterial({color:0xffe9aa,emissive:0xeed491,emissiveIntensity:.25,roughness:.32}),.24,x,3.73,z,1,1.18,1);
+ sphere(g,lantern,.24,x,3.73,z,1,1.18,1);
  cyl(g,green,.05,.26,.27,x,4.02,z,8)
 }
 function palm(g:THREE.Group,x:number,z:number,h:number){

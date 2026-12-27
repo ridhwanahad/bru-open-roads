@@ -50,8 +50,10 @@ test('All building tiles have valid texture coordinates and finite, nonzero tria
     architecture.add(b,i,!b.landmark&&net.onWater(center)?1.3:0);
   });
   assert.ok(architecture.tiles.size>0);
-  for(const {positions:p,uv,index} of architecture.tiles.values()){
+  for(const {positions:p,uv,nightUv,index} of architecture.tiles.values()){
     assert.equal(uv.length*3,p.length*2);
+    assert.equal(nightUv.length,uv.length);
+    assert.ok(nightUv.every(n=>n>=0&&n<=1));
     assert.ok(p.every(Number.isFinite));
     assert.ok(uv.every(n=>n>=0&&n<=1));
     for(let i=0;i<index.length;i+=3){
