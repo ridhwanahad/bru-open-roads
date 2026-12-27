@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import type {Point,WorldData} from './world.ts';
+import {nearestSegment,type Point,type WorldData} from './world.ts';
 const cream=new THREE.MeshStandardMaterial({color:0xf3ebd9,roughness:.47});
 const pale=new THREE.MeshStandardMaterial({color:0xfff9e9,roughness:.55});
 const gold=new THREE.MeshStandardMaterial({color:0xdca82c,roughness:.21,metalness:.32,emissive:0x7a4e0c,emissiveIntensity:.14});
@@ -84,10 +84,21 @@ function bake(g:THREE.Group){
  g.traverse(o=>{if(o instanceof THREE.Mesh){const m=o.material as THREE.MeshStandardMaterial;const key=[m.type,m.color?.getHex(),m.roughness,m.metalness,m.emissive?.getHex(),m.emissiveIntensity,m.side].join(':');let b=buckets.get(key);if(!b){b={material:m,geos:[]};buckets.set(key,b)}let geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.applyMatrix4(o.matrixWorld);for(const k of Object.keys(geo.attributes))if(!['position','normal','uv'].includes(k))geo.deleteAttribute(k);if(!geo.getAttribute('uv'))geo.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(geo.getAttribute('position').count*2),2));if(!geo.getAttribute('normal'))geo.computeVertexNormals();b.geos.push(geo)}else if(o instanceof THREE.Line){const line=o.clone();line.geometry=o.geometry.clone().applyMatrix4(o.matrixWorld);line.position.set(0,0,0);line.rotation.set(0,0,0);line.scale.set(1,1,1);lines.push(line)}});
  const out=new THREE.Group();for(const b of buckets.values()){let geo=mergeGeometries(b.geos);if(geo)out.add(new THREE.Mesh(geo,b.material));b.geos.forEach(g=>g.dispose())}lines.forEach(l=>out.add(l));return out;
 }
+// Check the full promenade section, including its posts and palm trunks.
+// Samples are 0.9 units apart, so allow half a step beyond the 3-unit verges.
+export function promenadeClear(data:WorldData,x:number,z:number){
+ for(let k=-6;k<=6;k++){
+   const point:Point=[x,z+k*.9];
+   if(data.roads.some(([a,b,width])=>nearestSegment(point,a,b).d<=width/2+3.45))return false;
+ }
+ return true;
+}
 export function addBruneiLandmarks(scene:THREE.Scene,data:WorldData){
  if(data.landmarks.mosque){scene.add(bake(mosque(data.landmarks.mosque)));const g=new THREE.Group();let p=data.landmarks.mosque;
  // Landscaped eastern lagoon promenade with green/gold railing and old-style lamps.
- for(let i=0;i<14;i++){let z=20+i*10.8,x=102+Math.sin(i*.22)*3;box(g,stone,3.1,.22,10.6,x,.12,z);box(g,green,.13,.12,10.5,x-1.45,.8,z);box(g,green,.13,.12,10.5,x-1.45,.42,z);for(let j=0;j<5;j++)box(g,gold,.12,.86,.13,x-1.45,.47,z-4+j*2);if(i%2===0)lamp(g,x+.9,z);if(i%3===0)palm(g,x+2.5,z,5.6)}
+ for(let i=0;i<14;i++){let z=20+i*10.8,x=102+Math.sin(i*.22)*3;
+   if(!promenadeClear(data,x,z))continue;
+   box(g,stone,3.1,.22,10.6,x,.12,z);box(g,green,.13,.12,10.5,x-1.45,.8,z);box(g,green,.13,.12,10.5,x-1.45,.42,z);for(let j=0;j<5;j++)box(g,gold,.12,.86,.13,x-1.45,.47,z-4+j*2);if(i%2===0)lamp(g,x+.9,z);if(i%3===0)palm(g,x+2.5,z,5.6)}
  // Small ceremonial barge motif on the lagoon, no interaction or religious interior.
  const b=new THREE.Group();b.position.set(p[0]-34,.2,p[1]+14);b.rotation.y=-.25;const hull=add(b,new THREE.CylinderGeometry(1,1,.55,12),cream,0,.25,0);hull.scale.set(4,1,12);box(b,pale,5,.6,13,0,.72,0);for(const z of [-5,-1.7,1.7,5]){box(b,cream,.35,3.3,.35,-2.2,2.5,z);box(b,cream,.35,3.3,.35,2.2,2.5,z)}box(b,gold,5.6,.34,13.2,0,4.1,0);for(const z of [-5,0,5])lathe(b,gold,[[0,0],[2,0],[1.7,.65],[.5,1.2],[0,1.65]],0,4.25,z,24);g.add(b);scene.add(bake(g))
  }
