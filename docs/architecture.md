@@ -2,6 +2,10 @@
 
 These are original, stylised exterior models. Road geometry, building outlines and landmark positions come from the existing OpenStreetMap extract. The game uses the original map credits and data licence. No third-party photographs or textures ship with this update.
 
+![Bandar shops, the Royal Regalia Museum, Omar Ali Saifuddien Mosque and stilt buildings](bandar-architecture.jpg)
+
+These four fixed camera views were captured in Chromium with the game renderer using tests/street-views.cjs. The car and controls are hidden for the architectural review.
+
 ## References consulted
 
 - [Omar Ali Saifuddien Mosque with the ceremonial ship](https://commons.wikimedia.org/wiki/File:Sultan_Omar_Ali_Saifuddin_Mosque_with_the_ceremonial_ship.jpg), Abdullah Geelah, CC BY-SA 3.0. [Photo viewed in the public Living World Atlas collection](https://github.com/adityavkk/living-world-atlas/blob/d4d50eecfde3f2e1d35da46061cf2259831827ce/assets/photos/bn.jpg). The pale tiers, dark slit windows and repeated arches informed the upper galleries and minaret detailing.
