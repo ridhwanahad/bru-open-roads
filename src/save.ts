@@ -1,7 +1,11 @@
-import {defaults,type Stats} from './simulation.ts';
+import {defaults,cars,paints,type Stats} from './simulation.ts';
 import {career} from './career.ts';
 export function migrate(s:Stats):Stats {
-  return {...structuredClone(defaults),...s,career:s.career??career(s.completed),guided:s.guided??(s.completed>0)};
+  // Pre-fleet upgrades replaced the active car. Restore access to earlier tiers.
+  const car=Number.isInteger(s.car)&&cars[s.car]?s.car:0;
+  const owned=Array.isArray(s.owned)?s.owned.filter(i=>Number.isInteger(i)&&cars[i]):cars.map((_,i)=>i).slice(0,car+1);
+  const paint=Number.isInteger(s.paint)&&s.paint>=0&&s.paint<paints.length?s.paint:0;
+  return {...structuredClone(defaults),...s,car,owned:[...new Set([0,...owned,car])],paint,tips:Number.isSafeInteger(s.tips)?s.tips:0,career:s.career??career(s.completed),guided:s.guided??(s.completed>0)};
 }
 const KEY='bru-open-roads-v1';
 function valid(v:unknown):v is Stats{return !!v&&typeof v==='object'&&Number.isFinite((v as Stats).cash)&&(v as Stats).cash>=0

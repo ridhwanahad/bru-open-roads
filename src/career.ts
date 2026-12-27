@@ -23,7 +23,7 @@ export function reward(c:ReturnType<typeof career>,service:Service,pay:number,sa
 export function profile(s:Stats) {
   const c=s.career,i=tierIndex(c.xp),next=thresholds[i+1];
   const badges=[
-    ['First fare',s.completed,1],['Regular',s.completed,10],
+    ['First fare',s.completed,1],['Beep legend',Math.floor(s.tips/3),5],['Regular',s.completed,10],
     ['Safe hands',c.bestClean,3],['All services',c.services.length,4],
     ['Customer favourite',c.perfect,5]
   ] as const;
@@ -31,6 +31,7 @@ export function profile(s:Stats) {
     <h3>${tiers[i]} · ${c.xp} XP</h3>
     ${next?`<progress value="${c.xp}" max="${next}"></progress> ${next-c.xp} XP → ${tiers[i+1]}`:'Top tier'}
     <p>${s.completed} jobs · ★ ${s.rating} · ${c.perfect} five-star jobs</p>
+    <p>Horn tips · BND ${s.tips} &nbsp; Garage · ${s.owned.length} cars</p>
     <p>Best fare BND ${c.bestPay} · Best clean streak ${c.bestClean}</p>
     <p>100 XP per job. +25 each for a new service, no impact and five stars.</p></div>
     <div class="job"><h3>Badges</h3>${badges.map(([label,n,target])=>

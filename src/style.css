@@ -59,3 +59,57 @@ nav{flex-wrap:wrap}#skip{padding:5px;font-size:12px}progress{accent-color:var(--
 #intro #start,#intro #freeDrive{width:min(440px,100%)}
 #dialog{width:max-content;white-space:normal}
 @media(max-width:600px){#dialog{top:265px;bottom:auto;max-width:92vw}}
+
+/* Customer portraits and garage */
+.portrait{display:block;width:48px;height:48px;border-radius:50%;flex:none}
+.job .portrait{float:left;margin-right:10px}
+.job.offer h3{font-size:14px;margin:6px 0 9px}
+.job.offer .voice{clear:both;background:#0d292e;padding:9px 10px;color:#d1f5de;border-radius:4px 12px 12px 12px;line-height:1.4}
+#dialog.customer{display:flex;gap:10px;align-items:center;text-align:left;max-width:min(340px,90vw);padding:10px 14px;line-height:1.4}
+#dialog.customer b{display:block;color:var(--mint)}
+#horn.bonus{background:var(--gold);color:#142f37;box-shadow:0 0 0 3px #ffbb4144}
+.customise{padding:12px 4px;border-top:1px solid #ffffff21}
+.customise small{color:#b8d6d2}
+.swatches,.service,.vehicle{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.swatches{margin:13px 0}
+.swatches button{width:30px;aspect-ratio:1;padding:0;border-radius:50%;box-shadow:inset 0 1px 4px #fff6;text-shadow:0 0 2px black}
+.swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+.service{margin-bottom:12px}
+.service button{flex:1;font-size:12px;padding:10px 3px}
+.vehicle p{font-size:11px;margin:5px 0 0}
+.vehicle button{font-size:11px;padding:9px 6px;flex-shrink:0}
+.vehicle button:enabled{background:var(--mint);color:#122c2c}
+.vehicle button:disabled{opacity:.75}
+.showroom #hud>:not(#drawer,#credit,#dialog){visibility:hidden}
+.showroom #drawer{top:4%;max-height:90%}
+.showroom #drawer .drawerhead h2{display:none}
+@media(max-width:800px){
+ #actionbar{flex-wrap:wrap;max-width:46vw;justify-content:flex-end}
+ #actionbar #action{flex-basis:100%}
+ #actionbar button{padding:8px 6px}
+}
+@media(orientation:portrait){
+ .showroom #drawer{top:auto;bottom:16px;max-height:54dvh;width:calc(100% - 16px);right:8px}
+}
+@media(max-height:460px){
+ #dialog.customer{top:62px;max-width:34vw;font-size:10px}
+ #dialog.customer .portrait{width:32px;height:32px}
+}
+.job.offer{grid-template-columns:48px 1fr;column-gap:10px}
+.job.offer .portrait{grid-row:1/3}
+.job.offer .head,.job.offer h3{grid-column:2;margin:0}
+.job.offer .voice,.job.offer p,.job.offer .row{grid-column:1/-1}
+#drawer:not([hidden]) ~ #dialog,.showroom #dialog{visibility:hidden}
+.ducks{display:flex;align-items:center;justify-content:space-between}
+#duck{font-size:12px;padding:8px}
+#duck[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+
+body:has(#intro:not([hidden])) #hud>:not(#credit){visibility:hidden}
+.guidebrand,.guidehello{display:flex;align-items:center;gap:12px}
+.guidebrand{justify-content:space-between;margin-bottom:14px}
+.guidebrand strong{font-weight:950;letter-spacing:-.04em;font-size:17px}
+.guidebrand strong span{color:var(--gold)}
+.guidehello{border-block:1px solid var(--edge);padding:14px 0;margin-bottom:13px}
+#welcome .guidehello h2{font-size:clamp(18px,5vw,25px);margin:0 0 3px}
+#welcome .guidehello b{color:var(--gold);font-size:13px}
+@media(max-height:650px){#welcome{padding:12px}#welcome p{margin:6px 0;font-size:13px}.guidebrand{margin:0 0 6px}.guidehello{padding:7px 0;margin-bottom:6px}}

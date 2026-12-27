@@ -1,3 +1,6 @@
+import {buildingShade,frond} from './streetscape.ts';
+import {DriverCar} from './vehicle.ts';
+import {resident} from './residents.ts';
 import {riverWidth} from './map.ts';
 import {streetSigns} from "./signs.ts";
 import * as THREE from 'three';
@@ -23,31 +26,6 @@ function shadowTexture(){const c=document.createElement('canvas');c.width=c.heig
 function cityCar(color:number){const car=new THREE.Group();const paint=mat(color,.33),glass=mat(0x1e3b49,.26),tire=mat(0x161b20),rim=mat(0xa8acb0,.33),white=mat(0xffffdf,.3),red=mat(0xa52222,.45);let add=(g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number)=>{let o=new THREE.Mesh(g,m);o.position.set(x,y,z);car.add(o);return o};
  add(new RoundedBoxGeometry(1.82,.65,3.65,1,.17),paint,0,.66,0);add(new RoundedBoxGeometry(1.59,.56,1.87,1,.18),glass,0,1.12,-.12);add(new RoundedBoxGeometry(1.47,.14,1.49,1,.065),paint,0,1.40,-.20);add(new RoundedBoxGeometry(1.7,.18,1.1,1,.065),paint,0,.94,1.12);add(new RoundedBoxGeometry(1.75,.18,.78,1,.06),paint,0,.87,-1.44); const shadow=new THREE.Mesh(new THREE.PlaneGeometry(3.8,5.5),new THREE.MeshBasicMaterial({map:shadowTexture(),transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.085;car.add(shadow);for(let x of [-.83,.83])for(let z of [-1.16,1.17]){let w=add(new THREE.CylinderGeometry(.35,.35,.25,12),tire,x,.35,z);w.rotation.z=Math.PI/2;let r=add(new THREE.CylinderGeometry(.20,.2,.265,10),rim,x,.35,z);r.rotation.z=Math.PI/2}
  for(let x of [-.61,.61]){add(box(.39,.18,.08),white,x,.73,1.83);add(box(.39,.17,.08),red,x,.73,-1.83)}add(box(.73,.17,.08),mat(0x161616),0,.59,-1.86);add(box(.48,.09,.09),mat(0xe5e5d8),0,.59,-1.91);return car}
-// Batch the extra trim on the player's car so traffic keeps its low-cost model.
-function playerCar(color:number){
- const car=cityCar(color);
- const trim:THREE.BufferGeometry[]=[];
- function panel(w:number,h:number,d:number,x:number,y:number,z:number){
-   trim.push(new RoundedBoxGeometry(w,h,d,1,.025).translate(x,y,z));
- }
- for(const side of [-1,1]){
-   panel(.25,.12,.17,side*.94,1.08,.50); // mirrors
-   panel(.06,.43,.08,side*.79,1.16,-.13);
-   panel(.06,.43,.11,side*.74,1.16,-.97);
-   panel(.05,.16,2.75,side*.9,.44,0);
- }
- panel(1.56,.065,.23,0,1.44,-1.02);
- panel(1.69,.14,.15,0,.405,-1.77);
- panel(.72,.055,.07,0,.9,-1.83);
- const pieces=mergeGeometries(trim)!;
- car.add(new THREE.Mesh(pieces,mat(0x15202a,.38)));
- trim.forEach(g=>g.dispose());
- const rear=new THREE.Mesh(box(1.43,.055,.025),new THREE.MeshBasicMaterial({color:0xff4237}));
- rear.position.set(0,.79,-1.885);
- car.add(rear);
- return car;
-}
-
 export class View{
  skyDome=new THREE.Mesh(new THREE.SphereGeometry(560,32,16),new THREE.ShaderMaterial({
    side:THREE.BackSide,depthWrite:false,
@@ -63,8 +41,14 @@ export class View{
     }`
  }));
  updateSigns:(p:Point)=>void;
- scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(65,1,.2,650);renderer:THREE.WebGLRenderer; sun=new THREE.DirectionalLight(0xffdfaa,2.4);ambient=new THREE.HemisphereLight(0xbadfff,0x4c6342,2.0); car=playerCar(cars[0].color);roadMat=mat(0x424c50,.91);waterMat=new THREE.MeshStandardMaterial({color:0x47878d,roughness:.31,metalness:.18});lightMat=new THREE.MeshStandardMaterial({color:0xf8e5a1,emissive:0xffcd78,emissiveIntensity:0}); rain:THREE.Points;marker=new THREE.Group();pedestrians:THREE.Group[]=[];traffic:{path:number[],p:Point,idx:number,t:number,m:THREE.Group,speed:number}[]=[];landmarks=new Map<string,THREE.Group>();mode=0;carIndex=0;time=0; lagoon:Reflector|null=null; scenic=true;cameraYaw=0;cameraReset=true; frame=0;drawCalls=0;triangles=0; chunks:{mesh:THREE.Object3D,x:number,z:number}[]=[];
- constructor(readonly net:Network,readonly canvas:HTMLCanvasElement){const data=net.data;this.renderer=new THREE.WebGLRenderer({canvas,antialias:!matchMedia("(pointer: coarse)").matches,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia("(pointer: coarse)").matches?1:1.25));this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.scene.background=new THREE.Color(0xa6d8e5);this.scene.fog=new THREE.FogExp2(0xa6d8e5,.0018);this.scene.add(this.sun,this.ambient,this.skyDome);this.sun.position.set(-180,340,120);const g=new THREE.Mesh(new THREE.PlaneGeometry(1800,2200,90,110),new THREE.MeshStandardMaterial({color:0xabb495,map:noiseTexture('#829d68','ground'),roughness:1}));(g.material as THREE.MeshStandardMaterial).map!.repeat.set(125,150);g.rotation.x=-Math.PI/2;g.position.y=-.04;this.scene.add(g);
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(65,1,.2,650);renderer:THREE.WebGLRenderer; sun=new THREE.DirectionalLight(0xffdfaa,2.4);ambient=new THREE.HemisphereLight(0xbadfff,0x4c6342,2.0); contact=shadowTexture();
+ fleet=new Map<number,DriverCar>();
+ car=new DriverCar(0,this.contact);
+ showroom=false;
+ shade:ReturnType<typeof buildingShade>;
+ roadMat=mat(0x424c50,.91);waterMat=new THREE.MeshStandardMaterial({color:0x47878d,roughness:.31,metalness:.18});lightMat=new THREE.MeshStandardMaterial({color:0xf8e5a1,emissive:0xffcd78,emissiveIntensity:0}); rain:THREE.Points;marker=new THREE.Group();pedestrians:ReturnType<typeof resident>[]=[];traffic:{path:number[],p:Point,idx:number,t:number,m:THREE.Group,speed:number}[]=[];landmarks=new Map<string,THREE.Group>();mode=0;carIndex=0;time=0; lagoon:Reflector|null=null; scenic=true;cameraYaw=0;cameraReset=true; frame=0;drawCalls=0;triangles=0; chunks:{mesh:THREE.Object3D,x:number,z:number}[]=[];
+ constructor(readonly net:Network,readonly canvas:HTMLCanvasElement){const data=net.data;this.renderer=new THREE.WebGLRenderer({canvas,antialias:!matchMedia("(pointer: coarse)").matches,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia("(pointer: coarse)").matches?1:1.25));this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.scene.background=new THREE.Color(0xa6d8e5);this.scene.fog=new THREE.FogExp2(0xa6d8e5,.0018);this.shade=buildingShade(data);
+ this.scene.add(this.sun,this.ambient,this.skyDome,this.shade);this.sun.position.set(-180,340,120);const g=new THREE.Mesh(new THREE.PlaneGeometry(1800,2200,90,110),new THREE.MeshStandardMaterial({color:0xabb495,map:noiseTexture('#829d68','ground'),roughness:1}));(g.material as THREE.MeshStandardMaterial).map!.repeat.set(125,150);g.rotation.x=-Math.PI/2;g.position.y=-.04;this.scene.add(g);
  const batch=(gs:THREE.BufferGeometry[],m:THREE.Material)=>{const tiles=new Map<string,THREE.BufferGeometry[]>();for(const g of gs){g.computeBoundingBox();const center=g.boundingBox!.getCenter(new THREE.Vector3()),cx=Math.floor(center.x/135),cz=Math.floor(center.z/135),k=cx+':'+cz;const q=tiles.get(k)??[];q.push(g);tiles.set(k,q)}for(const [k,list] of tiles){const geo=mergeGeometries(list);if(geo){let mesh=new THREE.Mesh(geo,m);this.scene.add(mesh);const [x,z]=k.split(':').map(Number);this.chunks.push({mesh,x:(x+.5)*135,z:(z+.5)*135})}list.forEach(g=>g.dispose())}};
  let streets:THREE.BufferGeometry[]=[],edges:THREE.BufferGeometry[]=[],stripes:THREE.BufferGeometry[]=[],curbWhite:THREE.BufferGeometry[]=[],curbBlack:THREE.BufferGeometry[]=[];
  data.roads.forEach(([a,b,w],i)=>{streets.push(segment(a,b,w,.034));edges.push(segment(a,b,w+1.1,.015));if(w>=8&&distance(a,b)>8&&i%2===0){const len=distance(a,b),yaw=Math.atan2(b[0]-a[0],b[1]-a[1]),nx=Math.cos(yaw),nz=-Math.sin(yaw);for(let side of [-1,1]){let count=Math.floor(len/2.3);for(let j=0;j<count;j++){let t=j/count,u=Math.min(1,(j+1)/count),off=side*(w/2+.40);let pa:Point=[a[0]+(b[0]-a[0])*t+nx*off,a[1]+(b[1]-a[1])*t+nz*off],pb:Point=[a[0]+(b[0]-a[0])*u+nx*off,a[1]+(b[1]-a[1])*u+nz*off];(j%2?curbBlack:curbWhite).push(segment(pa,pb,.40,.067))}}}if(w>=7&&distance(a,b)>5){const n=Math.floor(distance(a,b)/8);for(let j=0;j<n;j++){const t=(j+.3)/n,u=Math.min(1,t+2.5/distance(a,b));stripes.push(segment([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u],.16,.062))}}});
@@ -94,17 +78,28 @@ export class View{
  // True OSM footprint meshes styled with original architecture, roof caps and facade details.
  const colors=[0xe5d1ae,0xf5edda,0xa8c4cc,0xcba083,0xb7c3b0,0xd9b09b,0x92b1ae];const bgs=colors.map(()=>[] as THREE.BufferGeometry[]),roofs:THREE.BufferGeometry[]=[],houseRoofs:THREE.BufferGeometry[]=[],stiltPiles:THREE.BufferGeometry[]=[];const windowTransforms:THREE.Matrix4[]=[];const awnings:THREE.Matrix4[]=[];const bands:THREE.Matrix4[]=[];const doors:THREE.Matrix4[]=[];
  const addInstance=(arr:THREE.Matrix4[],x:number,y:number,z:number,sx:number,sy:number,sz:number,rot:number)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,rot,0);dummy.updateMatrix();arr.push(dummy.matrix.clone())}
- data.buildings.forEach((b,i)=>{if(b.p.length<3)return;let h=b.h;if(b.landmark==='mosque')h=11.9;let idx=b.landmark?1:Math.floor(rand(i+21)*colors.length);const cen:Point=[b.p.reduce((n,p)=>n+p[0],0)/b.p.length,b.p.reduce((n,p)=>n+p[1],0)/b.p.length],waterHouse=b.kind==='house'&&data.water.some(poly=>inPolygon(cen,poly));const base=waterHouse?1.3:0;const wall=extrusion(b.p,h);wall.translate(0,base,0);bgs[idx].push(wall);
+ data.buildings.forEach((b,i)=>{if(b.p.length<3)return;let h=b.h;if(b.landmark==='mosque')h=11.9;let idx=b.landmark?1:Math.floor(rand(i+21)*colors.length);const cen:Point=[b.p.reduce((n,p)=>n+p[0],0)/b.p.length,b.p.reduce((n,p)=>n+p[1],0)/b.p.length],waterHouse=b.kind==='house'&&data.water.some(poly=>inPolygon(cen,poly));const base=waterHouse?1.3:0;const wall=extrusion(b.p,h);wall.translate(0,base,0);
+ const heights=wall.getAttribute('position'),shading=[];
+ for(let v=0;v<heights.count;v++){
+   const f=.61+.39*Math.min(1,heights.getY(v)/4);
+   shading.push(f,f,f);
+ }
+ wall.setAttribute('color',new THREE.Float32BufferAttribute(shading,3));
+ bgs[idx].push(wall);
  if(b.kind==='house'){let verts:number[]=[];for(let k=0;k<b.p.length;k++){const a=b.p[k],c=b.p[(k+1)%b.p.length];verts.push(a[0],h+base,a[1],c[0],h+base,c[1],cen[0],h+base+1.8,cen[1])}let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.computeVertexNormals();houseRoofs.push(geo);if(waterHouse)for(const p of b.p){let pole=new THREE.CylinderGeometry(.12,.15,1.5,6);pole.translate(p[0],.70,p[1]);stiltPiles.push(pole)}}
  else roofs.push(flat(b.p,h+.04));if(b.kind==='commercial'&&!b.landmark){for(let j=0;j<b.p.length;j++){let a=b.p[j],c=b.p[(j+1)%b.p.length],l=distance(a,c),n=Math.min(16,Math.floor(l/3));if(n<1)continue;let yaw=Math.atan2(c[0]-a[0],c[1]-a[1]),nx=Math.cos(yaw),nz=-Math.sin(yaw);for(let k=0;k<n;k++){const t=(k+.5)/n,x=a[0]+(c[0]-a[0])*t,z=a[1]+(c[1]-a[1])*t;for(let level=1;level<h/2.5;level++)addInstance(windowTransforms,x,level*2.2,z,.12,.95,1.2,yaw);if(j===0||l>12&&this.net.nearestRoad([(a[0]+c[0])/2,(a[1]+c[1])/2]).d<14){addInstance(awnings,x,2.05,z,1.8,.17,Math.min(3,l/n),yaw);addInstance(doors,x,.9,z,.16,1.75,Math.min(2,l/n*.8),yaw)};if(k===0)for(let f=2.5;f<h;f+=2.5)addInstance(bands,(a[0]+c[0])/2,f,(a[1]+c[1])/2,.20,.10,l,yaw)}}}
  else if(!b.landmark){const a=b.p[0],c=b.p[1],p:[number,number]=[(a[0]+c[0])/2,(a[1]+c[1])/2];addInstance(windowTransforms,p[0],1.7,p[1],.1,.9,1.2,Math.atan2(c[0]-a[0],c[1]-a[1]))}});
- const wallTex=noiseTexture('#e6ded0','stucco');wallTex.repeat.set(.25,.25);bgs.forEach((gs,i)=>batch(gs,new THREE.MeshStandardMaterial({color:colors[i],map:wallTex,roughness:.94})));batch(roofs,mat(0x777b74));batch(houseRoofs,new THREE.MeshStandardMaterial({color:0x8c5340,side:THREE.DoubleSide,roughness:.94}));batch(stiltPiles,mat(0x594d38));
+ const wallTex=noiseTexture('#e6ded0','stucco');wallTex.repeat.set(.25,.25);bgs.forEach((gs,i)=>batch(gs,new THREE.MeshStandardMaterial({color:colors[i],vertexColors:true,map:wallTex,roughness:.94})));batch(roofs,mat(0x777b74));batch(houseRoofs,new THREE.MeshStandardMaterial({color:0x8c5340,side:THREE.DoubleSide,roughness:.94}));batch(stiltPiles,mat(0x594d38));
  const inst=(geo:THREE.BufferGeometry,m:THREE.Material,mats:THREE.Matrix4[])=>{const tiles=new Map<string,THREE.Matrix4[]>();for(const x of mats){const [a,b]=[Math.floor(x.elements[12]/135),Math.floor(x.elements[14]/135)],k=a+':'+b;const v=tiles.get(k)??[];v.push(x);tiles.set(k,v)}for(const [k,list] of tiles){const o=new THREE.InstancedMesh(geo,m,list.length);list.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere();this.scene.add(o);const [x,z]=k.split(':').map(Number);this.chunks.push({mesh:o,x:(x+.5)*135,z:(z+.5)*135})}};inst(box(1,1,1),mat(0x334e54,.35),windowTransforms);inst(box(1,1,1),mat(0xa96543),awnings);inst(box(1,1,1),mat(0xd7d6cb),bands);inst(box(1,1,1),mat(0x29434b,.45),doors);
  // Hand-authored landmark silhouettes from official and visual references.
  addBruneiLandmarks(this.scene,data);this.updateSigns=streetSigns(net,this.scene);
  const trunks:THREE.Matrix4[]=[],crowns:THREE.Matrix4[]=[],palms:THREE.Matrix4[]=[],poles:THREE.Matrix4[]=[],lamps:THREE.Matrix4[]=[];
- for(let i=0;i<650;i++){let x=(rand(i*13+100)-.5)*1130,z=(rand(i*17+10)-.5)*1400,p:Point=[x,z];const r=net.nearestRoad(p);if(r.d<r.w*.6+3||net.blocked(p)||data.water.some(w=>inPolygon(p,w)))continue;const h=3+rand(i+90)*5,base=groundH(x,z);addInstance(trunks,x,base+h*.5,z,.23,h,.23,0);if(i%4===0){for(let j=0;j<6;j++)addInstance(palms,x,base+h+.2,z,1.2,.35,3,j*Math.PI/3)}else addInstance(crowns,x,base+h,z,1.8+rand(i)*2.3,2,1.8+rand(i)*2,0)}
- for(let i=0;i<data.roads.length;i+=9){const [a,b,w]=data.roads[i];if(w<8||distance(a,b)<5)continue;const yaw=Math.atan2(b[0]-a[0],b[1]-a[1]),sign=i%3?1:-1,p:Point=[(a[0]+b[0])/2+Math.cos(yaw)*(w/2+3)*sign,(a[1]+b[1])/2-Math.sin(yaw)*(w/2+3)*sign];if(net.blocked(p)||net.nearestRoad(p).d<4||data.water.some(w=>inPolygon(p,w)))continue;let h=3+rand(i)*3;addInstance(trunks,p[0],h*.5,p[1],.24,h,.24,0);addInstance(crowns,p[0],h,p[1],2.2,1.8,2.2,0);addInstance(crowns,p[0]+.85,h-.65,p[1],1.8,1.2,1.6,yaw)}
+ for(let i=0;i<650;i++){let x=(rand(i*13+100)-.5)*1130,z=(rand(i*17+10)-.5)*1400,p:Point=[x,z];const r=net.nearestRoad(p);if(r.d<r.w*.6+3||net.blocked(p)||data.water.some(w=>inPolygon(p,w)))continue;const h=3+rand(i+90)*5,base=groundH(x,z);addInstance(trunks,x,base+h*.5,z,.23,h,.23,0);if(i%4===0){for(let j=0;j<9;j++)addInstance(palms,x,base+h,z,2,.42+rand(i+j)*.35,2.6+rand(i*j),j*Math.PI*2/9+i)}else addInstance(crowns,x,base+h,z,1.8+rand(i)*2.3,2,1.8+rand(i)*2,0)}
+ for(let i=0;i<data.roads.length;i+=9){const [a,b,w]=data.roads[i];if(w<8||distance(a,b)<5)continue;const yaw=Math.atan2(b[0]-a[0],b[1]-a[1]),sign=i%2?1:-1,p:Point=[(a[0]+b[0])/2+Math.cos(yaw)*(w/2+3)*sign,(a[1]+b[1])/2-Math.sin(yaw)*(w/2+3)*sign];if(net.blocked(p)||net.nearestRoad(p).d<4||data.water.some(w=>inPolygon(p,w)))continue;let h=4+rand(i)*3;addInstance(trunks,p[0],h*.5,p[1],.24,h,.24,0);if(i%2===0){
+   for(let j=0;j<10;j++)addInstance(palms,p[0],h,p[1],2.1,.5+rand(i+j)*.45,2.4+rand(i*j),j*Math.PI/5+i);
+   continue;
+ }
+ addInstance(crowns,p[0],h,p[1],2.2,1.8,2.2,0);addInstance(crowns,p[0]+.85,h-.65,p[1],1.8,1.2,1.6,yaw)}
  for(let i=0;i<650;i++){const x=(rand(i*5+360)-.5)*1320,z=(rand(i*7+960)-.5)*1320,p:Point=[x,z],base=groundH(x,z);if(base<2)continue;const h=4+rand(i+6)*4;addInstance(trunks,x,base+h*.5,z,.27,h,.27,0);addInstance(crowns,x,base+h,z,3+rand(i)*2,2.5,3+rand(i)*2,rand(i)*6.28)}
  const shade=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
    new THREE.MeshBasicMaterial({map:shadowTexture(),transparent:true,depthWrite:false,opacity:.8}),trunks.length);
@@ -115,7 +110,9 @@ export class View{
    dummy.updateMatrix();shade.setMatrixAt(i,dummy.matrix);
  });
  this.scene.add(shade);
- inst(new THREE.CylinderGeometry(.55,1,1,6),mat(0x705942),trunks);inst(new THREE.IcosahedronGeometry(1,0),mat(0x3b7954),crowns);inst(new THREE.SphereGeometry(1,8,5),mat(0x477f42),palms);
+ inst(new THREE.CylinderGeometry(.55,1,1,6),mat(0x705942),trunks);inst(new THREE.IcosahedronGeometry(1,0),mat(0x3b7954),crowns);const leaf=mat(0x418045);
+ leaf.side=THREE.DoubleSide;
+ inst(frond(),leaf,palms);
  for(let i=0;i<data.roads.length;i+=18){const[a,b,w]=data.roads[i];if(w<7||distance(a,b)<7)continue;let yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);let x=(a[0]+b[0])/2+Math.cos(yaw)*(w/2+1),z=(a[1]+b[1])/2-Math.sin(yaw)*(w/2+1);addInstance(poles,x,3.4,z,.13,6.8,.13,0);addInstance(lamps,x,6.85,z,.66,.17,.34,yaw)}
  inst(box(1,1,1),mat(0x5c6265),poles);inst(box(1,1,1),this.lightMat,lamps);
  // Soft procedural cloud puffs, atmospheric scenic layer.
@@ -123,35 +120,70 @@ export class View{
  this.scene.add(this.car);
  const m=new THREE.Mesh(new THREE.TorusGeometry(4,.3,8,40),new THREE.MeshBasicMaterial({color:0x56ffc1}));m.rotation.x=Math.PI/2;m.position.y=.25;this.marker.add(m);const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.05,1.5,7,10,1,true),new THREE.MeshBasicMaterial({color:0x6effbf,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));pillar.position.y=3.6;this.marker.add(pillar);this.marker.visible=false;this.scene.add(this.marker);
  const pts=new Float32Array(750*3);for(let i=0;i<pts.length;i+=3){pts[i]=(rand(i)-.5)*90;pts[i+1]=rand(i+1)*35;pts[i+2]=(rand(i+2)-.5)*90}const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(pts,3));this.rain=new THREE.Points(rg,new THREE.PointsMaterial({color:0xbedde9,size:.12,transparent:true,opacity:.68}));this.rain.visible=false;this.scene.add(this.rain);
- // Small original pedestrian silhouettes, driven by fictional resident locations.
- for(let i=0;i<12;i++){const human=new THREE.Group(),shirt=mat([0x2c627b,0x997c4a,0x78ada0,0xc28c80][i%4]),skin=mat([0xc68d62,0x9a6444,0xd2a078][i%3]),pants=mat(0x343d43);const body=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.45,3,6),shirt);body.position.y=.99;human.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.135,8,6),skin);head.position.y=1.48;human.add(head);for(const x of [-.11,.11]){const leg=new THREE.Mesh(box(.14,.6,.15),pants);leg.position.set(x,.35,0);human.add(leg)}this.scene.add(human);this.pedestrians.push(human)}
+ this.fleet.set(0,this.car);
+ for(let i=0;i<12;i++){
+   const character=resident(i);
+   this.scene.add(character.root);
+   this.pedestrians.push(character);
+ }
  let stops=data.stops;for(let i=0;i<11;i++){let a=stops[i%stops.length].node,b=stops[(i+2)%stops.length].node,path=net.route(a,b);if(path.length<2)continue;const car=cityCar([0xe1e1e1,0x94bac2,0xc3443d,0x33424b][i%4]);this.scene.add(car);let idx=Math.floor(rand(i+20)*(path.length-1));this.traffic.push({path,p:[...data.nodes[path[idx]]],idx,t:rand(i+15),m:car,speed:5+rand(i)*6})}
  this.resize();window.addEventListener('resize',()=>this.resize());this.camera.position.set(0,15,-25);
  }
  beginDrive(){this.scenic=false;this.cameraReset=true;}
  toggleCamera(){this.mode=1-this.mode;this.scenic=false;this.cameraReset=true;}
  resize(){let w=innerWidth,h=innerHeight;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix()}
- draw(sim:Simulation,dt:number){this.time+=dt;this.waterMat.map!.offset.set(this.time*.012,this.time*.039);const p=sim.p;this.car.position.set(p[0],0,p[1]);this.car.rotation.y=sim.heading;if(sim.stats.car!==this.carIndex){this.scene.remove(this.car);this.car=playerCar(cars[sim.stats.car]?.color??cars[0].color);this.scene.add(this.car);this.carIndex=sim.stats.car;this.car.position.set(p[0],0,p[1])}
+ draw(sim:Simulation,dt:number){this.time+=dt;this.waterMat.map!.offset.set(this.time*.012,this.time*.039);const p=sim.p;if(sim.stats.car!==this.carIndex){
+   this.scene.remove(this.car);
+   this.carIndex=sim.stats.car;
+   this.car=this.fleet.get(this.carIndex)??new DriverCar(this.carIndex,this.contact);
+   this.fleet.set(this.carIndex,this.car);
+   this.scene.add(this.car);
+ }
+ this.car.position.set(p[0],0,p[1]);
+ this.car.rotation.y=sim.heading;
+ this.car.update(sim,dt);
  const fx=Math.sin(sim.heading),fz=Math.cos(sim.heading),mp=this.net.data.landmarks.mosque;
  let sx=fx,sz=fz;
  if(this.scenic&&mp){const d=distance(p,mp);sx=(mp[0]-p[0])/Math.max(.01,d);sz=(mp[1]-p[1])/Math.max(.01,d);this.cameraYaw=Math.atan2(sx,sz)}
  else {if(this.cameraReset||this.mode===1)this.cameraYaw=sim.heading;
   else {const delta=Math.atan2(Math.sin(sim.heading-this.cameraYaw),Math.cos(sim.heading-this.cameraYaw));this.cameraYaw+=delta*(1-Math.exp(-dt*13));}
   sx=Math.sin(this.cameraYaw);sz=Math.cos(this.cameraYaw)}
- const distanceBack=this.scenic?13:8.25+Math.min(2,Math.abs(sim.speed)*.12),elevation=this.scenic?6.8:4.9+Math.min(.75,Math.abs(sim.speed)*.045);
+ const distanceBack=this.scenic?13:(this.camera.aspect<.8?9.4:7.25)+Math.min(2,Math.abs(sim.speed)*.12),elevation=this.scenic?6.8:3.62+Math.min(.75,Math.abs(sim.speed)*.045);
  const cp=this.mode===1?new THREE.Vector3(p[0]+fx*.73,1.43,p[1]+fz*.73):new THREE.Vector3(p[0]-sx*distanceBack,elevation,p[1]-sz*distanceBack);
  // Position and look direction are derived from the same filtered heading, so right stays screen-right during curves.
  if(this.frame===0||this.mode===1||this.cameraReset)this.camera.position.copy(cp);else this.camera.position.lerp(cp,1-Math.exp(-dt*11));
- if(!this.scenic&&this.mode===0&&this.net.blocked([cp.x,cp.z]))this.camera.position.lerp(new THREE.Vector3(p[0],6,p[1]),.55);this.camera.lookAt(p[0]+sx*(this.scenic?35:this.mode===1?18:5.8),this.mode===1?1.52:this.scenic?7.2:1.35,p[1]+sz*(this.scenic?35:this.mode===1?18:5.8));this.cameraReset=false;this.car.visible=this.mode!==1;
+ if(!this.scenic&&this.mode===0&&this.net.blocked([cp.x,cp.z]))this.camera.position.lerp(new THREE.Vector3(p[0],6,p[1]),.55);this.camera.lookAt(p[0]+sx*(this.scenic?35:this.mode===1?18:this.camera.aspect<.8?4:5.8),this.mode===1?1.52:this.scenic?7.2:1.04,p[1]+sz*(this.scenic?35:this.mode===1?18:this.camera.aspect<.8?4:5.8));this.cameraReset=false;this.car.visible=this.mode!==1;
+ if(this.showroom){
+   const yaw=sim.heading+2.33+Math.sin(this.time*.48)*.55;
+   const portrait=this.camera.aspect<1;
+   const radius=portrait?Math.max(10.6,4.85/this.camera.aspect):5.45;
+   this.car.visible=true;
+   this.camera.position.set(p[0]+radius*Math.sin(yaw),2.25,p[1]+radius*Math.cos(yaw));
+   this.camera.lookAt(p[0],portrait?.8-radius*.328:.8,p[1]);
+   if(!portrait)this.camera.translateX(Math.min(2.3,185*this.camera.aspect*7/this.canvas.clientWidth));
+   this.cameraReset=true;
+ }
  for(const t of this.traffic){let a=this.net.data.nodes[t.path[t.idx]],b=this.net.data.nodes[t.path[t.idx+1]];if(!b){const next=this.net.route(t.path[t.path.length-1],t.path[0]);if(next.length>1)t.path=next;else t.path.reverse();t.idx=0;t.t=0;a=this.net.data.nodes[t.path[0]];b=this.net.data.nodes[t.path[1]]}let len=distance(a,b);t.t+=t.speed*dt/Math.max(.2,len);while(t.t>=1&&t.idx<t.path.length-2){t.t-=1;t.idx++;a=this.net.data.nodes[t.path[t.idx]];b=this.net.data.nodes[t.path[t.idx+1]];len=distance(a,b)}if(t.t>1)t.t=1; if(t.t===1&&t.idx===t.path.length-2){const next=this.net.route(t.path[t.path.length-1],t.path[0]);if(next.length>1)t.path=next;else t.path.reverse();t.idx=0;t.t=0;a=this.net.data.nodes[t.path[0]];b=this.net.data.nodes[t.path[1]];}
  let yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);const side=1.45;t.m.position.set(a[0]+(b[0]-a[0])*t.t+Math.cos(yaw)*side,0,a[1]+(b[1]-a[1])*t.t-Math.sin(yaw)*side);t.m.rotation.y+=Math.atan2(Math.sin(yaw-t.m.rotation.y),Math.cos(yaw-t.m.rotation.y))*(1-Math.exp(-dt*10));t.m.visible=distance([t.m.position.x,t.m.position.z],p)<180;}
- for(let i=0;i<this.pedestrians.length;i++){const o=this.pedestrians[i],n=sim.npcs[i],loc=this.net.data.nodes[this.net.data.stops[n.location].node];let a=(i*2.4),x=loc[0],z=loc[1],found=false;for(let j=0;j<12;j++){const angle=a+j*.52,r=6.5+(i%3)*1.2;x=loc[0]+Math.cos(angle)*r;z=loc[1]+Math.sin(angle)*r;const road=this.net.nearestRoad([x,z]);if(road.d>road.w*.5+.8&&!this.net.blocked([x,z])&&!this.net.data.water.some(poly=>inPolygon([x,z],poly))){found=true;break}}o.position.set(x,0,z);o.rotation.y=a+Math.sin(sim.now*.65+i)*.2;o.visible=found&&distance([x,z],p)<100;}
- let hour=sim.stats.time/60;let sunlight=Math.max(.04,Math.sin((hour-6)/12*Math.PI));let rain=sim.weather==='rain';this.ambient.intensity=(.32+1.9*sunlight)*(rain?.67:1);this.sun.intensity=2.6*sunlight*(rain?.42:1);this.lightMat.emissiveIntensity=(1-sunlight)*1.6;let sky=new THREE.Color(0x102b42).lerp(new THREE.Color(rain?0x899ba1:0x57b7ed),sunlight);this.skyDome.position.copy(this.camera.position);
+ for(let i=0;i<this.pedestrians.length;i++){const {root:o,arm}=this.pedestrians[i],n=sim.npcs[i];
+ const client=n.name===sim.active?.person;
+ const waiting=client&&sim.phase==='pickup';
+ const loc=this.net.data.nodes[this.net.data.stops[waiting?sim.active!.from:n.location].node];
+ if(distance(loc,p)>110||(client&&!waiting&&sim.active?.service==='Ride')){o.visible=false;continue}
+ let a=(i*2.4),x=loc[0],z=loc[1],found=false;for(let j=0;j<12;j++){const angle=a+j*.52,r=6.5+(i%3)*1.2;x=loc[0]+Math.cos(angle)*r;z=loc[1]+Math.sin(angle)*r;const road=this.net.nearestRoad([x,z]);if(road.d>road.w*.5+.8&&!this.net.blocked([x,z])&&!this.net.data.water.some(poly=>inPolygon([x,z],poly))){found=true;break}}o.position.set(x,0,z);const wave=waiting||sim.lastHonk>=0&&sim.now-sim.lastHonk<1.6&&distance(loc,p)<28;
+ o.rotation.y=wave?Math.atan2(p[0]-x,p[1]-z):a+Math.sin(sim.now*.65+i)*.2;
+ arm.rotation.z=wave?2.52+Math.sin(sim.now*9)*.38:.17;
+ o.visible=found&&distance([x,z],p)<100;}
+ let hour=sim.stats.time/60;let sunlight=Math.max(.04,Math.sin((hour-6)/12*Math.PI));let rain=sim.weather==='rain';this.ambient.intensity=(.32+1.9*sunlight)*(rain?.67:1);this.shade.material.opacity=sunlight*(rain?.11:.43);this.sun.intensity=2.95*sunlight*(rain?.42:1);this.lightMat.emissiveIntensity=(1-sunlight)*1.6;let sky=new THREE.Color(0x102b42).lerp(new THREE.Color(rain?0x899ba1:0x57b7ed),sunlight);this.skyDome.position.copy(this.camera.position);
  const tones=this.skyDome.material.uniforms;
- tones.horizon.value.copy(sky).lerp(new THREE.Color(0xffefcc),sunlight*(rain?.12:.45));
+ const twilight=rain?0:Math.max(0,1-Math.abs(.25-sunlight)*4);
+ tones.horizon.value.copy(sky).lerp(new THREE.Color(0xffefcc),sunlight*(rain?.12:.45))
+   .lerp(new THREE.Color(0xff9862),twilight*.78);
+ this.sun.color.set(0xffedc8).lerp(new THREE.Color(0xff8f52),twilight);
+
  tones.zenith.value.copy(sky).multiplyScalar(.48);
  this.scene.background=sky;(this.scene.fog as THREE.FogExp2).color.copy(tones.horizon.value);(this.scene.fog as THREE.FogExp2).density=rain?.006:.0032;this.roadMat.roughness=rain?.25:.85;this.rain.visible=rain;if(rain){this.rain.position.set(p[0],0,p[1]);const a=this.rain.geometry.attributes.position.array as Float32Array;for(let i=1;i<a.length;i+=3){a[i]-=dt*20;if(a[i]<0)a[i]+=35}this.rain.geometry.attributes.position.needsUpdate=true}
- if(this.lagoon)this.lagoon.visible=!!mp&&distance(p,mp)<190&&(this.scenic||this.renderer.getPixelRatio()>=.8);this.marker.visible=sim.target!==null;if(sim.target!==null){let v=this.net.data.nodes[sim.target];this.marker.position.set(v[0],.1,v[1])}
+ if(this.lagoon)this.lagoon.visible=!!mp&&distance(p,mp)<190&&(this.scenic||this.renderer.getPixelRatio()>=.8);this.marker.visible=!this.showroom&&sim.target!==null&&distance(p,this.net.data.nodes[sim.target])>6;if(sim.target!==null){let v=this.net.data.nodes[sim.target];this.marker.position.set(v[0],.1,v[1])}
  if(this.frame%10===0)this.updateSigns(p);if(this.frame%10===0)for(const c of this.chunks)c.mesh.visible=Math.hypot(c.x-p[0],c.z-p[1])<(this.renderer.getPixelRatio()<.8?235:345);
  this.renderer.render(this.scene,this.camera);this.drawCalls=this.renderer.info.render.calls;this.triangles=this.renderer.info.render.triangles;this.frame++;
  }

@@ -1,5 +1,5 @@
 # BRU: Open Roads
-**Early access 0.3.0 | Bandar Seri Begawan**
+**Early access 0.4.0 | Bandar Seri Begawan**
 
 An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. No paid backend, external API calls at runtime, or real-money purchases.
 
@@ -72,3 +72,12 @@ First-time guests see [Welcome to Bandar](docs/v0.3/welcome.png) before driving.
 [Job offers](docs/v0.3/customers.png) show each resident’s personality and request. Patient customers allow more time. Fussy, careful and nervous customers lower their rating after a collision. All services keep their quoted BND fare. Ratings affect five-star XP and records.
 
 For a standalone guest copy, build and run `python3 scripts/make-offline.py /tmp/BRU.html`. Open the HTML in a WebGL2 browser. Local file saves are browser-dependent and separate from the hosted game. Test with `TEST_URL=file:///tmp/BRU.html node tests/welcome.cjs`.
+
+### v0.4.0 · Meet the drivers
+
+- Open **Telefon → Garaj** for a rotating view of your car. Choose a free paint finish or turn on the optional roof duck. Switch between purchased cars at any time. Upgrading from a pre-fleet save restores the active car and earlier tiers. Paint, duck, fuel and condition are shared across the garage.
+- The City Hatch is nimble. The Sedan Touring favours smooth turns. The Cargo Utility carries strapped boxes. The new Cili GT costs BND 390 and launches fastest. Each has its own steering response, acceleration, horn and engine pitch.
+- Look for the waving customer at pickup. Stop within the pickup zone before pressing **Hon** or **H**. Match the on-screen count before pressing Ambil to add BND 3 to the final payout. Extra beeps do not stack. Skip this challenge for the regular fare. Five successful greetings unlock Beep legend.
+- Customers have portraits, greetings and trip banter. The updated scene adds building shade, twilight colours, palm fronds, tinted vehicle glass and brake lights. Navigation stays on the map.
+
+[Gameplay captures and QA notes](docs/v0.4/README.md)
