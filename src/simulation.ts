@@ -39,7 +39,7 @@ export class Simulation {
     }
     const off=r.d>r.w*.62;const max=(cars[this.stats.car]?.top??72)/3.6*(off?.47:1)*(this.weather==='rain'?.85:1);if(this.stats.fuel<=0||this.stats.condition<8)throttle=0;
     this.speed+=throttle*9*dt;this.speed*=Math.exp(-dt*(brake?5:off?1.4:.45));this.speed=Math.max(-6,Math.min(max,this.speed));
-    this.heading+=steer*dt*(.3+Math.min(1.8,Math.abs(this.speed)*.17))*(this.speed<0?-1:1);
-    const next:Point=[this.p[0]+Math.sin(this.heading)*this.speed*dt,this.p[1]+Math.cos(this.heading)*this.speed*dt];if(Math.abs(next[0])>588||Math.abs(next[1])>738||this.net.blocked(next)||(this.net.nearestRoad(next).d>38)){if(this.now-this.lastImpact>1&&Math.abs(this.speed)>2){this.stats.condition=Math.max(0,this.stats.condition-Math.abs(this.speed)*.35);this.lastImpact=this.now;this.events.push('Adui! Hati-hati.')}this.speed*=-.17}else this.p=next;
+    const velocity=Math.abs(this.speed),turnRate=velocity<.2?0:Math.min(.9,.14+velocity*.12)/(1+Math.max(0,velocity-7)*.07);this.heading+=steer*dt*turnRate*(this.speed<0?-1:1);
+    const next:Point=[this.p[0]+Math.sin(this.heading)*this.speed*dt,this.p[1]+Math.cos(this.heading)*this.speed*dt];const nextRoad=this.net.nearestRoad(next);if(Math.abs(next[0])>588||Math.abs(next[1])>738||this.net.blocked(next)||nextRoad.d>38||(this.net.onWater(next)&&nextRoad.d>nextRoad.w*.57+.7)){if(this.now-this.lastImpact>1&&Math.abs(this.speed)>2){this.stats.condition=Math.max(0,this.stats.condition-Math.abs(this.speed)*.35);this.lastImpact=this.now;this.events.push('Adui! Hati-hati.')}this.speed*=-.17}else this.p=next;
     this.stats.fuel=Math.max(0,this.stats.fuel-Math.abs(this.speed)*dt*.0018);if(this.target!==null&&Math.floor(this.now*2)!==Math.floor((this.now-dt)*2))this.refreshRoute();}
 }

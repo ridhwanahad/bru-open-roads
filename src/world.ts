@@ -14,6 +14,7 @@ export class Network {
   insert(g:Map<string,number[]>,x1:number,z1:number,x2:number,z2:number,id:number){for(let x=Math.floor(x1/this.cell);x<=Math.floor(x2/this.cell);x++)for(let z=Math.floor(z1/this.cell);z<=Math.floor(z2/this.cell);z++){const k=x+':'+z;const a=g.get(k)??[];a.push(id);g.set(k,a)}}
   nearby(g:Map<string,number[]>,p:Point,r=1){const a=new Set<number>(),cx=Math.floor(p[0]/this.cell),cz=Math.floor(p[1]/this.cell);for(let x=cx-r;x<=cx+r;x++)for(let z=cz-r;z<=cz+r;z++)for(const i of g.get(x+':'+z)??[])a.add(i);return a}
   nearestRoad(p:Point){let best={d:Infinity,q:p,w:0,name:'',a:p,b:p};for(const i of this.nearby(this.grid,p,2)){const[a,b,w,name]=this.data.roads[i],v=nearestSegment(p,a,b);if(v.d<best.d)best={...v,w,name,a,b};}return best}
+  onWater(p:Point){return this.data.water.some(poly=>inPolygon(p,poly))}
   blocked(p:Point){for(const i of this.nearby(this.bgrid,p,0)){const poly=this.data.buildings[i].p;if(inPolygon(p,poly))return true;}return false}
   nearestNode(p:Point){let idx=0,d=Infinity;this.data.nodes.forEach((v,i)=>{const z=distance(v,p);if(z<d){idx=i;d=z}});return idx}
   route(start:number,end:number){if(start===end)return[start];const n=this.adj.length,dist=new Float64Array(n).fill(Infinity),prev=new Int32Array(n).fill(-1),open=new Set<number>([start]);dist[start]=0;

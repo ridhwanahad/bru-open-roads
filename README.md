@@ -50,3 +50,6 @@ See [ROADMAP.md](ROADMAP.md), [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE).
 
 ## Offline play and tests
 A no-install single-file HTML can be prepared with `python scripts/make-offline.py` after building. Open it directly in a desktop WebGL2 browser. The single-file export embeds the derived OSM data and bundled game code; the included attribution link applies. For reproducible browser integration start `npm run preview -- --host 127.0.0.1 --port 4174`, then `node tests/playtest.cjs` (Linux headless Chromium; optional CHROMIUM_PATH and TEST_URL). See TEST_RESULTS.md for measured limitations.
+
+### Mobile controls (v0.2.1)
+Touch and drag the left joystick horizontally for proportional steering. Drag the right joystick up to move forward and down to reverse. Both self-center and can be held simultaneously. Release the throttle to slow; tap or hold the centre brake to stop. Desktop WASD and arrow keys remain available.
