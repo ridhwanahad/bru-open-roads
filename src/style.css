@@ -120,3 +120,9 @@ body:has(#intro:not([hidden])) #hud>:not(#credit){visibility:hidden}
 #intro:has(#returning:not([hidden])) :is(.intro-stats,.intro-card>p){display:none}
 #intro:has(#returning:not([hidden])) h1{font-size:clamp(48px,10vh,84px);margin:16px 0}
 #intro #roam{background:#10363d;color:#d1ede4;letter-spacing:0;font-size:13px;margin-top:8px}
+
+#cloud{gap:9px}
+#cloud button{padding:11px;font-size:13px}
+#cloud .secondary{color:#dcf4ee}
+#cloud [role=status]{color:var(--mint)}
+#cloud input{font-size:16px;min-width:0}

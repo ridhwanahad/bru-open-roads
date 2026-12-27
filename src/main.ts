@@ -4,6 +4,7 @@ import {createMap,routeMetres} from './map.ts';
 import './style.css';
 import {Network,distance,type WorldData,type Point} from './world.ts';
 import {Simulation,cars,paints} from './simulation.ts';
+import {Cloud,enabled} from './cloud.ts';
 import {tiers,tierIndex} from './career.ts';
 import {load,save,checkpoint,restore} from './save.ts';
 import {View} from './render.ts';
@@ -49,8 +50,17 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  let lesson=resume?.lesson??0;
  let warned=false;
  const snapshot=()=>checkpoint(sim,{lesson,lang,muted});
+ const cloud=new Cloud(sim,snapshot,record=>{
+   const next=new Simulation(net),prefs=restore(next,record);
+   if(!prefs)throw Error('Invalid journey');
+   Object.assign(sim,next);({lesson,lang,muted}=prefs);
+   assisted=false;close();persist();view.beginDrive();update();toast('Cloud career restored');
+ },job=>{
+   sim.jobs.unshift(job);sim.choose(job.id);close();persist();update();
+ },toast);
  function persist(){
    if(!running)return;
+   cloud.backup();
    void save(snapshot()).then(ok=>{
      if(!ok&&!warned){warned=true;toast('Storage unavailable · progress may be lost')}
    });
@@ -76,7 +86,12 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
      $('hint').textContent='Complete a job to earn BND + XP';
    }
  }
- function doAction(){if(sim.interact()){if(!sim.active)finishGuide();assisted=false;update();persist();if(opened)panel()}}
+ function doAction(){if(sim.interact()){
+   cloud.visit(sim.active?'pickup':'drop');
+   if(!sim.active){
+     finishGuide();
+     if(enabled&&sim.stats.completed===3)sim.events.push('Sayang progress kita ani! · Career → Back up my career');
+   }assisted=false;update();persist();if(opened)panel()}}
  function setAssist(){if(!sim.active){toast(tr('Pilih job dulu ah.','Choose a job first.','Pilih tugasan dahulu.'));return}assisted=!assisted;update()}
  function open(){persist();opened=true;$('drawer').hidden=false;resetInput();panel()}
  function close(){opened=false;view.showroom=false;document.body.classList.remove('showroom');$('drawer').hidden=true;resetInput()}
@@ -123,7 +138,8 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    view.showroom=tab==='garage';
    document.body.classList.toggle('showroom',view.showroom);
    document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.tab===tab));const p=$('panel');if(tab==='career'){
-   p.innerHTML=profile(sim.stats);
+   p.innerHTML=profile(sim.stats)+'<section class="job paneltext" id="cloud"></section>';
+   cloud.mount($('cloud'));
    $('replay').onclick=()=>{lesson=0;sim.stats.guided=false;tab='jobs';close();update();persist()};
  }else if(tab==='jobs'){p.innerHTML=sim.active?'<div class="job">'+portrait(sim.active.person)+'<span class="eyebrow">JOB AKTIF</span><h3>BRU '+sim.active.service+'</h3><p>'+sim.active.person+' · '+customers[sim.active.person].trait+'</p><p>'+safe(data.stops[sim.active.from].name)+' → '+safe(data.stops[sim.active.to].name)+'</p><p>'+tr('Memandu ke penanda hijau, berhenti, kemudian tekan E.','Drive to the green marker, stop, then press E.')+'</p><button class="primary" id="resume">'+tr('Sambung memandu','Resume driving')+'</button></div>':sim.jobs.map(j=>'<div class="job offer">'+portrait(j.person)+'<div class="head"><span>BRU '+j.service+'</span><span>BND '+j.pay.toFixed(2)+'</span></div><h3>'+safe(j.person)+' · '+safe(j.detail)+'</h3><p class="voice">'+customers[j.person].trait+' · “'+safe(customers[j.person].request)+'”</p><p>'+safe(data.stops[j.from].name)+' → '+safe(data.stops[j.to].name)+'</p><div class="row"><button class="primary" data-accept="'+j.id+'">'+tr('Terima','Accept')+'</button><button data-decline="'+j.id+'">'+tr('Tolak','Decline')+'</button></div></div>').join('');if(!sim.stats.guided&&!sim.active)p.insertAdjacentHTML('afterbegin','<p>Tap Terima to accept a job. Use GPS to reach the green marker.</p>');
  p.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(b=>b.onclick=()=>{if(sim.choose(Number(b.dataset.accept))){persist();close();update()}});p.querySelectorAll<HTMLButtonElement>('[data-decline]').forEach(b=>b.onclick=()=>{sim.decline(Number(b.dataset.decline));panel()});p.querySelector<HTMLButtonElement>('#resume')?.addEventListener('click',close)}
@@ -157,7 +173,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    });
    p.querySelector('#refuel')?.addEventListener('click',()=>{toast(sim.service('fuel')?'Minyak penuh!':'Minyak penuh atau duit inda cukup.');persist();panel()});p.querySelector('#repair')?.addEventListener('click',()=>{toast(sim.service('repair')?'Kereta sudah baik.':'Tiada kerosakan atau duit inda cukup.');persist();panel()})}
  else if(tab==='company'){p.innerHTML='<div class="job"><span class="eyebrow">SYARIKAT</span><div class="paneltext"><label>Nama syarikat <input id="company" maxlength="32" value="'+safe(sim.stats.company)+'"></label><p><b>BND '+sim.stats.cash.toFixed(2)+'</b> · ★ '+sim.stats.rating+' · '+sim.stats.completed+' job</p></div></div><h3>Transaksi</h3>'+sim.stats.history.slice(0,15).map(h=>'<div class="job"><div class="head"><span>'+safe(h.label)+'</span><span>'+ (h.delta>0?'+':'')+h.delta.toFixed(2)+'</span></div></div>').join('')+'<p class="paneltext">Fleet dan pekerja NPC: dirancang untuk versi seterusnya.</p>';p.querySelector<HTMLInputElement>('#company')!.onchange=e=>{sim.stats.company=(e.target as HTMLInputElement).value||'BRU Transport';persist()}}
- else {p.innerHTML='<div class="settings-row"><label>Bahasa UI</label><select id="lang"><option value="bn">Bahasa Brunei</option><option value="ms">Bahasa Melayu</option><option value="en">English</option></select></div><div class="settings-row"><label>Bunyi enjin</label><button id="mute">'+(muted?'OFF':'ON')+'</button></div><div class="settings-row"><label>Cuaca</label><button id="rain">'+(sim.weather==='rain'?'Hujan':'Cerah')+'</button></div><div class="settings-row"><label>Waktu</label><button id="night">'+(sim.stats.time>1100?'Malam':'Siang')+'</button></div><div class="settings-row"><label>Pixel ratio</label><button id="quality">Prestasi</button></div><p class="paneltext">Mobile: joystick kiri stereng; joystick kanan maju/undur; brek di tengah. Desktop: P telefon · G bantuan GPS · C kamera · E ambil/hantar · Space brek. Bahasa NPC Brunei (teks). Peta OSM 70% skala; bangunan bergaya. Tiada pembelian sebenar.</p><button id="wipe">Reset kemajuan</button>';const sl=p.querySelector<HTMLSelectElement>('#lang')!;sl.value=lang;sl.onchange=()=>{lang=sl.value;persist();update();panel()};p.querySelector('#mute')?.addEventListener('click',()=>{muted=!muted;persist();panel()});p.querySelector('#rain')?.addEventListener('click',()=>{sim.weather=sim.weather==='rain'?'clear':'rain';panel()});p.querySelector('#night')?.addEventListener('click',()=>{sim.stats.time=sim.stats.time>1100?480:1200;panel()});p.querySelector('#quality')?.addEventListener('click',()=>{view.renderer.setPixelRatio(view.renderer.getPixelRatio()===1?Math.min(devicePixelRatio,1.5):1);view.resize()});p.querySelector('#wipe')?.addEventListener('click',()=>{if(confirm('Reset semua kemajuan?')){Object.assign(sim,new Simulation(net));lesson=0;assisted=false;persist();view.beginDrive();panel()}})}
+ else {p.innerHTML='<div class="settings-row"><label>Bahasa UI</label><select id="lang"><option value="bn">Bahasa Brunei</option><option value="ms">Bahasa Melayu</option><option value="en">English</option></select></div><div class="settings-row"><label>Bunyi enjin</label><button id="mute">'+(muted?'OFF':'ON')+'</button></div><div class="settings-row"><label>Cuaca</label><button id="rain">'+(sim.weather==='rain'?'Hujan':'Cerah')+'</button></div><div class="settings-row"><label>Waktu</label><button id="night">'+(sim.stats.time>1100?'Malam':'Siang')+'</button></div><div class="settings-row"><label>Pixel ratio</label><button id="quality">Prestasi</button></div><p class="paneltext">Mobile: joystick kiri stereng; joystick kanan maju/undur; brek di tengah. Desktop: P telefon · G bantuan GPS · C kamera · E ambil/hantar · Space brek. Bahasa NPC Brunei (teks). Peta OSM 70% skala; bangunan bergaya. Tiada pembelian sebenar.</p><button id="wipe">Reset kemajuan</button>';const sl=p.querySelector<HTMLSelectElement>('#lang')!;sl.value=lang;sl.onchange=()=>{lang=sl.value;persist();update();panel()};p.querySelector('#mute')?.addEventListener('click',()=>{muted=!muted;persist();panel()});p.querySelector('#rain')?.addEventListener('click',()=>{sim.weather=sim.weather==='rain'?'clear':'rain';panel()});p.querySelector('#night')?.addEventListener('click',()=>{sim.stats.time=sim.stats.time>1100?480:1200;panel()});p.querySelector('#quality')?.addEventListener('click',()=>{view.renderer.setPixelRatio(view.renderer.getPixelRatio()===1?Math.min(devicePixelRatio,1.5):1);view.resize()});p.querySelector('#wipe')?.addEventListener('click',()=>{if(confirm('Reset semua kemajuan?')){cloud.cancel();Object.assign(sim,new Simulation(net));lesson=0;assisted=false;persist();view.beginDrive();panel()}})}
  }
  const drawMap=createMap(sim),map=$<HTMLCanvasElement>('map');
  const atlas=$<HTMLDialogElement>('atlas');
@@ -171,7 +187,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  $('expand').onclick=showMap;
  $('dismiss').onclick=()=>atlas.close();
  atlas.onclose=()=>{opened=false;resetInput()};
- function update(){let h=Math.floor(sim.stats.time/60),m=Math.floor(sim.stats.time%60);$('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('weather').textContent=sim.weather==='rain'?tr('☂ HUJAN','☂ RAIN'):tr('☀ CERAH','☀ CLEAR');$('cash').textContent='$'+sim.stats.cash.toFixed(2);$('speed').textContent=String(Math.round(Math.abs(sim.speed)*3.6));$('gear-label').textContent=(sim.speed<-.25?'R · ':'')+'KM/J';$('fuel').style.width=sim.stats.fuel+'%';$('condition').style.width=sim.stats.condition+'%';$('fuelval').textContent=Math.round(sim.stats.fuel)+'%';$('condval').textContent=Math.round(sim.stats.condition)+'%';$('road').textContent=net.nearestRoad(sim.p).name||'Bandar Seri Begawan';$('assist').classList.toggle('on',assisted);$('assist').textContent='GPS bantuan: '+(assisted?'ON':'OFF');$('phone').innerHTML='▦ <span>'+tr('Telefon','Phone')+'</span>';if(sim.active&&sim.target!==null){const d=distance(sim.p,data.nodes[sim.target]);$('label').textContent='BRU '+sim.active.service.toUpperCase()+' · BND '+sim.active.pay;$('mission').textContent=(sim.phase==='pickup'?tr('Ambil · ','Pick up · ','Ambil · '):tr('Hantar · ','Drop off · '))+data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name;$('hint').textContent=tr('Penanda GPS','GPS marker')+' · '+(sim.route.length?routeMetres(sim):Math.round(d/data.metadata.scale))+' m';$('action').hidden=d>12||Math.abs(sim.speed)>4;$('action').textContent=sim.phase==='pickup'?tr('Ambil [E]','Pick up [E]'):tr('Hantar [E]','Drop off [E]')}else{$('label').textContent='FREE ROAM · BSB';$('mission').textContent=tr('Selamat datang ke Bandar!','Welcome to Bandar!');$('hint').textContent=tr('Cari job dalam telefon kita.','Open your phone to find jobs.');$('action').hidden=true}guide();
+ function update(){let h=Math.floor(sim.stats.time/60),m=Math.floor(sim.stats.time%60);$('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('weather').textContent=sim.weather==='rain'?tr('☂ HUJAN','☂ RAIN'):tr('☀ CERAH','☀ CLEAR');$('cash').textContent='$'+sim.stats.cash.toFixed(2);$('speed').textContent=String(Math.round(Math.abs(sim.speed)*3.6));$('gear-label').textContent=(sim.speed<-.25?'R · ':'')+'KM/J';$('fuel').style.width=sim.stats.fuel+'%';$('condition').style.width=sim.stats.condition+'%';$('fuelval').textContent=Math.round(sim.stats.fuel)+'%';$('condval').textContent=Math.round(sim.stats.condition)+'%';$('road').textContent=net.nearestRoad(sim.p).name||'Bandar Seri Begawan';$('assist').classList.toggle('on',assisted);$('assist').textContent='GPS bantuan: '+(assisted?'ON':'OFF');$('phone').innerHTML='▦ <span>'+tr('Telefon','Phone')+'</span>';if(sim.active&&sim.target!==null){const d=distance(sim.p,data.nodes[sim.target]);$('label').textContent='BRU '+sim.active.service.toUpperCase()+' · BND '+sim.active.pay+cloud.badge;$('mission').textContent=(sim.phase==='pickup'?tr('Ambil · ','Pick up · ','Ambil · '):tr('Hantar · ','Drop off · '))+data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name;$('hint').textContent=tr('Penanda GPS','GPS marker')+' · '+(sim.route.length?routeMetres(sim):Math.round(d/data.metadata.scale))+' m';$('action').hidden=d>12||Math.abs(sim.speed)>4;$('action').textContent=sim.phase==='pickup'?tr('Ambil [E]','Pick up [E]'):tr('Hantar [E]','Drop off [E]')}else{$('label').textContent='FREE ROAM · BSB';$('mission').textContent=tr('Selamat datang ke Bandar!','Welcome to Bandar!');$('hint').textContent=tr('Cari job dalam telefon kita.','Open your phone to find jobs.');$('action').hidden=true}guide();
    $('horn').classList.toggle('bonus',!!sim.atPickup&&!sim.tipReady);
    if(sim.active&&sim.atPickup){
      const total=greetings[sim.active.person][0];
@@ -184,6 +200,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    else if(lesson===2&&sim.speed<-.25)lesson++;
    else if(lesson===3&&keys.has('brake')&&Math.abs(sim.speed)<.2)lesson++;
  }
+ cloud.visit('drive');
  if(sim.events.length)toast(sim.events.shift()!);if(t>saveAt+4000){persist();saveAt=t}}else if(opened)sim.speed*=Math.exp(-dt*4);view.draw(sim,dt);if(gain&&osc&&audio){gain.gain.setTargetAtTime(running&&!muted&&!opened?.016+Math.abs(sim.speed)*.0018:0,audio.currentTime,.1);osc.frequency.setTargetAtTime([42,36,29,53][sim.stats.car]+Math.abs(sim.speed)*4,audio.currentTime,.08)}if(t>lastUI+120){update();lastUI=t}if(t>toastUntil)$('dialog').classList.remove('visible');frames++;if(t-fpsAt>=1000){fps=frames*1000/(t-fpsAt);frames=0;fpsAt=t;if(t>4000&&fps<24&&view.renderer.getPixelRatio()>.72){view.renderer.setPixelRatio(.7);view.resize()}}requestAnimationFrame(frame)}
  addEventListener('pagehide',()=>persist());update();requestAnimationFrame(frame);
  // Read-only diagnostic surface used by QA; no save or state mutation functions.

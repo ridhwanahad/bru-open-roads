@@ -12,6 +12,10 @@ permissions:
   contents: read
 jobs:
   gameplay:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [resume, controls, delivery, cloud]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -25,7 +29,13 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
-      - run: node tests/street-views.cjs
+      - if: matrix.suite == 'cloud'
+        run: npm run build
+        env:
+          VITE_BRU_SUPABASE_URL: https://abcdefghijklmnopqrst.supabase.co
+          VITE_BRU_PUBLISHABLE_KEY: sb_publishable_ci_intercept_only
+      - if: matrix.suite == 'resume'
+        run: node tests/street-views.cjs
       - name: Check driving and mobile map
         run: |
           npm run preview -- --port 4174 --strictPort &
@@ -33,16 +43,18 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4174/ -o /dev/null
           export TEST_URL=http://127.0.0.1:4174/
-          node tests/resume.cjs
-          node tests/map.cjs
-          node tests/mobile-stick.cjs
-          node tests/welcome.cjs
-          node tests/playtest.cjs
+          case "${{ matrix.suite }}" in
+            resume) node tests/resume.cjs && node tests/map.cjs ;;
+            controls) node tests/mobile-stick.cjs && node tests/welcome.cjs ;;
+            delivery) node tests/playtest.cjs ;;
+            cloud) node tests/cloud.cjs ;;
+          esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: driving-screenshots
-          path: screenshots/
+          name: driving-screenshots-${{ matrix.suite }}
+          path: screenshots*/
+          if-no-files-found: ignore
           retention-days: 5
   database:
     runs-on: ubuntu-latest
