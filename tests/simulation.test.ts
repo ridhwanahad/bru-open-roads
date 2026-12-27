@@ -69,3 +69,12 @@ test('Repeated mission payouts reach all seven tiers without duplicate credit',(
   assert.equal(s.stats.completed,70);
   assert.deepEqual([...seen],[0,1,2,3,4,5,6]);
 });
+
+import {routeMetres} from '../src/map.ts';
+test('Waterfront distance uses the routed graph and geographic scale',()=>{
+  const s=new Simulation(net);
+  s.choose(s.jobs[0].id);
+  assert.equal(routeMetres(s),0);
+  s.interact();
+  assert.ok(routeMetres(s)>distance(s.p,data.nodes[s.target!])/data.metadata.scale);
+});

@@ -58,3 +58,10 @@ Rookie starts at 0 XP, Bronze 150, Silver 500, Gold 1200, Platinum 2500, Diamond
 See [online proposal](ONLINE.md) for the approval-dependent account, cloud save and ranking design. No online services are active.
 
 [Gameplay screenshots, test results and limitations](docs/v0.3/README.md)
+
+### Navigation
+Tap the minimap or press M to pause and view the district. Escape or ✕ closes the map. Both views are north-up. Gold marks your car, mint marks the job route and destination, and an edge dot points toward a destination outside the minimap. The distance follows the current graph route, including the connection to its first node. River centerlines use the same approximate widths as the driving scene.
+
+[Driving view](docs/v0.3/navigation.png) · [Mobile overview](docs/v0.3/atlas.png)
+
+Run `node tests/map.cjs` against the production preview on port 4174 to exercise keyboard and touch map controls during a Waterfront delivery.

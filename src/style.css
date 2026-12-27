@@ -41,3 +41,11 @@
 
 @media(pointer:coarse),(max-width:800px){.brand small{white-space:nowrap;font-size:6.4px}.brand{min-width:108px}#mapbox div span{white-space:nowrap;flex-shrink:0}.stick-thumb span{font-variant-emoji:text}}
 nav{flex-wrap:wrap}#skip{padding:5px;font-size:12px}progress{accent-color:var(--mint);width:100%}
+#expand{display:block;position:relative;padding:0;width:100%;border:0}
+#expand b{position:absolute;right:4px;top:4px;background:#102b31dd;color:white;border-radius:6px;padding:2px 5px}
+#atlas{margin:auto;background:#102b31;color:white;border:1px solid #46717a;border-radius:18px;padding:12px;width:min(94vw,69dvh,610px)}
+#atlas::backdrop{background:#021319b8}
+#atlas strong{display:block;line-height:38px;font-size:14px}
+#dismiss{float:right;padding:8px 12px}
+#overview{display:block;width:100%;border-radius:10px;margin:6px 0}
+#atlas small{font-size:11px}
