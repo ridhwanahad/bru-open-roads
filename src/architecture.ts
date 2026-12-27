@@ -2,12 +2,18 @@ import * as T from 'three';
 import {frontages} from './frontage.ts';
 import type {Network,WorldData} from './world.ts';
 
-// Sixteen original painted panels, one texture and one draw per visible tile.
+// Sixteen original painted panels, paired day and night textures and one draw per visible tile.
 // Row 0 shops, 1 upper windows, 2 timber housing, 3 museum and trim.
 function panels(){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=1024;
   const c=canvas.getContext('2d')!;
+  const mask=document.createElement('canvas');
+  mask.width=mask.height=512;
+  const glow=mask.getContext('2d')!;
+  glow.scale(.5,.5);
+  glow.fillStyle='#000';glow.fillRect(0,0,1024,1024);
+  let panel=0;
   const rect=(color:string,x:number,y:number,w:number,h:number)=>{
     c.fillStyle=color;c.fillRect(x,y,w,h);
   };
@@ -20,13 +26,28 @@ function panels(){
     c.fillStyle=tint;c.fillRect(x,y,w,h);
     for(let i=0;i<n;i++){
       const a=x+w*i/n;
+      // Leave the mullions, sills and the occasional dark pane intact.
+      for(let row=0;row<=levels;row++){
+        if(panel>=4&&(panel*7+i+row*3)%6===0)continue;
+        const top=y+h*row/(levels+1),height=h/(levels+1);
+        const light=glow.createLinearGradient(0,top,0,top+height);
+        const cool=(panel+i)%5===2;
+        light.addColorStop(0,cool?'#bbdee8':'#ffe7b2');
+        light.addColorStop(1,cool?'#4e738f':'#b46228');
+        glow.fillStyle=light;glow.fillRect(a+8,top+5,w/n-12,height-9);
+        if(panel<4){
+          glow.fillStyle='#ffefca';glow.fillRect(a+10,top+12,w/n-19,5);
+          glow.fillStyle='#462e28';glow.fillRect(a+8,top+133,w/n-12,8);
+        }
+      }
       rect('#f7d3a317',a+3,y+4,w/n*.43,h-6);
       rect('#0b1b28',a,y,6,h);rect('#e5e3ce',a+4,y,3,h);
     }
     for(let i=1;i<=levels;i++)rect('#d3d4c6',x,y+h*i/(levels+1),w,3);
   }
   for(let i=0;i<16;i++){
-    const k=i%4;
+    const k=i%4;panel=i;
+    glow.save();glow.translate(k*256,Math.floor(i/4)*256);
     c.save();c.translate(k*256,Math.floor(i/4)*256);
     rect(plaster[k],0,0,256,256);
     if(i<4){
@@ -58,14 +79,16 @@ function panels(){
       for(let y=0;y<60;y++)rect('#21160404',0,0,256,y);
     }else if(i===12)glazing(0,0,256,256,3,4);
     else rect(['#dae0e1','#ffefcf','#386a65','#a55a3b'][k],0,0,256,256);
-    c.restore();
+    c.restore();glow.restore();
   }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  return new T.MeshStandardMaterial({map,roughness:.62,side:T.DoubleSide});
+  const emissiveMap=new T.CanvasTexture(mask);
+  emissiveMap.colorSpace=T.SRGBColorSpace;emissiveMap.channel=1;
+  return new T.MeshStandardMaterial({map,emissiveMap,emissive:0xffffff,emissiveIntensity:0,roughness:.62,side:T.DoubleSide});
 }
 
-type Tile={positions:number[],uv:number[],index:number[]};
+type Tile={positions:number[],uv:number[],nightUv:number[],index:number[]};
 type Chunk={mesh:T.Object3D,x:number,z:number};
 type Building=WorldData['buildings'][number];
 
@@ -85,8 +108,8 @@ export class Architecture{
       const {a,b,length,bays,normal,depth,street}=face;
       const tx=Math.floor((a[0]+b[0])/270),tz=Math.floor((a[1]+b[1])/270),key=tx+':'+tz;
       let tile=this.tiles.get(key);
-      if(!tile){tile={positions:[],uv:[],index:[]};this.tiles.set(key,tile)}
-      const {positions,uv,index}=tile;
+      if(!tile){tile={positions:[],uv:[],nightUv:[],index:[]};this.tiles.set(key,tile)}
+      const {positions,uv,nightUv,index}=tile;
       const vertex=(s:number,y:number,d:number)=>{
         positions.push(a[0]+normal[1]*s+normal[0]*d,base+y,a[1]-normal[0]*s+normal[1]*d);
       };
@@ -97,6 +120,11 @@ export class Architecture{
         index.push(n,n+1,n+2,n,n+2,n+3);
         const u=(panel%4)*.25+.005,v=.755-Math.floor(panel/4)*.25;
         uv.push(u,v,u+.24,v,u+.24,v+.24,u,v+.24);
+        // Deterministic occupancy per bay. Cell 15 is black in the light mask.
+        const seed=Math.round(a[0]*11+a[1]*5+l*7+y0*17)+id*31;
+        const lit=panel<=12&&(Math.sin(seed*47.13)*.5+.5)>(panel<4?.08:panel===12?.14:.44);
+        const x=lit?u:.755,y=lit?v:.005;
+        nightUv.push(x,y,x+.24,y,x+.24,y+.24,x,y+.24);
       };
       const trim=(panel:number,lo:number,hi:number,reach:number)=>{
         quad(panel,0,length,lo,hi,reach);
@@ -124,6 +152,7 @@ export class Architecture{
             vertex(edge,floor-.2,d+.1);vertex(edge,floor-.2,d-.1);
             index.push(n,n+1,n+2,n,n+2,n+3);
             uv.push(.3,.04,.4,.04,.4,.18,.3,.18);
+            nightUv.push(.3,.04,.4,.04,.4,.18,.3,.18);
           }
         }
       }
@@ -158,10 +187,12 @@ export class Architecture{
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(t.positions,3));
       geo.setAttribute('uv',new T.Float32BufferAttribute(t.uv,2));
+      geo.setAttribute('uv1',new T.Float32BufferAttribute(t.nightUv,2));
       geo.setIndex(t.index);geo.computeVertexNormals();
       const mesh=new T.Mesh(geo,material);
       scene.add(mesh);chunks.push({mesh,x:(x+.5)*135,z:(z+.5)*135});
     }
     this.tiles.clear();
+    return material;
   }
 }

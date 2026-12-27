@@ -1,5 +1,5 @@
 # BRU: Open Roads
-**Early access 0.5.0 | Bandar Seri Begawan**
+**Early access 0.5.1 | Bandar Seri Begawan**
 
 An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. Guest driving requires no paid service, external API or real-money purchase.
 
@@ -91,3 +91,11 @@ For a standalone guest copy, build and run `python3 scripts/make-offline.py /tmp
 - Finish three jobs per UTC day to collect BND 10 once. The local challenge uses the device clock. It never contributes to ranked points.
 - Older saves keep career progress. Before the first new checkpoint there is no previous location to recover. If the saved location or route references are invalid, the wallet and career can still load at the starting point.
 - Optional cloud registration is in **Telefon → Career** when [configured](ONLINE.md). The regular guest build sends no requests to Supabase.
+
+### v0.5.1 · Night driving
+
+Lights fade on between 17:15 and 18:00 and fade out between 06:00 and 06:45. Use **Telefon → Tetapan → Waktu** to switch between Siang and Malam. The switch saves the new time. Rain turns on the headlights even during the day.
+
+Your vehicle projects two moving headlight beams in both chase and cockpit view. Traffic uses illuminated lenses. A shared light map lights roads and verges without a separate light or shadow pass per lamp. Building windows use varied colours and occupancy. The 783 lamp positions are decorative estimates checked against mapped road widths, building footprints and water.
+
+[Mobile gameplay](docs/v0.5.1/mobile-night.png) · [Chase camera](docs/v0.5.1/night.jpg) · [Cockpit](docs/v0.5.1/cockpit.jpg) · [Shops](docs/v0.5.1/shops.jpg) · [Lagoon](docs/v0.5.1/lagoon.jpg)
