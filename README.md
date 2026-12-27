@@ -1,2 +1,52 @@
-# bru-open-roads
-BRU: Open Roads — an original Brunei driving and transportation simulation. Early access development.
+# BRU: Open Roads
+**Early access 0.2.0 | Bandar Seri Begawan**
+
+An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. No paid backend, external API calls at runtime, or real-money purchases.
+
+## Run
+Requires Node 24+ and a WebGL2-capable browser.
+```sh
+npm ci
+npm run dev
+# production bundle
+npm run build
+npm run preview
+# typecheck / simulation tests
+npx tsc --noEmit
+npm test
+```
+
+Drive with **WASD or arrow keys**, Space to brake, E to collect/deliver, P to open phone, C to toggle camera, G to toggle GPS assist after accepting a job. Touchscreen pedals and steering appear on mobile. Accept a job on the phone, follow the GPS route, slow/stop within the green marker, then collect and deliver. GPS assistance follows the road graph as an accessibility aid. Phone controls manage earnings, vehicle upgrades, fuel, repair, company name, weather/time and audio. This build stores progress locally; missions reset on reload.
+
+## Geographic scope
+The game uses a 27 December 2026 OpenStreetMap extract around central Bandar Seri Begawan (4.881–4.900°N, 114.931–114.946°E). The road geometry and building footprints are projected at 70% geographic distance; rendering includes 2,986 road segments, navigable graph 2,657 nodes / 2,938 edges, and 726 building footprints. Roads maintain their relative placement and names where present; fictional service locations are snapped to mutually routable nodes. Two complete river multipolygons provide further authentic shorelines. Separate Copernicus DEM samples add scenic relief, while road/river/building corridors remain flattened for arcade play. Landmark models include a detailed mosque exterior, lagoon reflection, Royal Regalia dome, and sculptural turquoise clock. Building heights, road widths, materials, foliage and landmark models are original stylisations. It is not a navigation product. OSM attribution and source database license are in [public/data/LICENSE.md](public/data/LICENSE.md).
+
+## Architecture
+* src/world.ts — data, spatial indexing, road matching, graph routing and building footprint tests.
+* src/simulation.ts — serializable economy, vehicle state and arcade dynamics, missions, NPC schedule, dialogue and weather.
+* src/render.ts — Three.js world, vehicle and camera presentation; original tiled merged geometry, instancing, adaptive resolution and local traffic visuals.
+* src/main.ts / style.css — HUD, minimap, input actions, phone, accessibility settings and feedback.
+* src/save.ts — localStorage primary with IndexedDB fallback/backup.
+* scripts/import-osm.py — deterministic XML→JSON data transform. Data is vendored; no live map queries during play.
+
+## Known limitations
+Initial downtown slice only; no other districts or water-taxi gameplay. GPS assist is graph following rather than physical self-driving. Simplified arcade vehicle movement, building and boundary collisions, not road-certified physics; traffic is ambient with simplified lane offsets, no full vehicle collision or signal simulation. NPC lives are lightweight time/location templates and text conversations, not a full individual agent simulation. No school/payer private data, no calendar-event simulation. No GLB import pipeline or licensed real business logos; geometry is original runtime-generated. Language settings cover essential UI phrases, not complete translations; NPC dialogue stays Bahasa Brunei. Night lighting/rain are stylised; no real-time flood simulation. Desktop/mobile browser performance varies and device-specific testing is needed.
+
+## GitHub Pages
+Intended repo: https://github.com/ridhwanahad/bru-open-roads
+Intended site: https://ridhwanahad.github.io/bru-open-roads/
+Do not claim these URLs are live until verified.
+
+Create the new **public** repo without overwriting any existing repository. With Git and GitHub CLI authenticated:
+```sh
+git init -b main
+git add .
+git commit -m "Release BRU Open Roads v0.2.0"
+gh repo create ridhwanahad/bru-open-roads --public --source=. --remote=origin --push
+```
+Settings → Pages → Build and deployment → **GitHub Actions**. Run the included workflow from Actions if it did not start automatically. After the deployment succeeds, verify the actual URL. For versioned releases, tag `v0.2.0` and publish a release once the site is confirmed. No secrets are needed in this project.
+
+See [ROADMAP.md](ROADMAP.md), [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE).
+
+## Offline play and tests
+A no-install single-file HTML can be prepared with `python scripts/make-offline.py` after building. Open it directly in a desktop WebGL2 browser. The single-file export embeds the derived OSM data and bundled game code; the included attribution link applies. For reproducible browser integration start `npm run preview -- --host 127.0.0.1 --port 4174`, then `node tests/playtest.cjs` (Linux headless Chromium; optional CHROMIUM_PATH and TEST_URL). See TEST_RESULTS.md for measured limitations.

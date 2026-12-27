@@ -1,0 +1,25 @@
+{
+  "name": "bru-open-roads",
+  "version": "0.2.0",
+  "description": "A Brunei driving and service simulation",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --experimental-transform-types --test tests/*.test.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@types/three": "^0.188.0",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "playwright": "^1.66.1"
+  }
+}
