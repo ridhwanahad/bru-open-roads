@@ -84,6 +84,8 @@ For a standalone guest copy, build and run `python3 scripts/make-offline.py /tmp
 
 ### v0.5.0 · Continue Driving
 
+[Mobile screenshot of an interrupted delivery](docs/v0.5/continue.jpg)
+
 - Local saves keep the wallet, XP, garage, vehicle position, direction, time, weather, sound and language together. The phone, job transitions, page hiding and a four-second timer trigger checkpoints. Only use one active tab per career.
 - Continue restores the tutorial step, customer, fare, job timer, tips, impact status and GPS destination. Speed and assisted driving start off for safety. Tap GPS bantuan to resume assisted driving. Leave job abandons the unfinished fare after confirmation.
 - Finish three jobs per UTC day to collect BND 10 once. The local challenge uses the device clock. It never contributes to ranked points.
