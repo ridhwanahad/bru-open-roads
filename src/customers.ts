@@ -23,3 +23,33 @@ export function feedback(name:Customer,seconds:number,clean:boolean,condition:nu
   const line=!clean?v.impact:late?'Lama jua tadi, terima kasih ah.':condition<65?'Baik servis kereta dulu ah.':v.praise;
   return {stars,line};
 }
+
+// A parked pickup challenge. Quiet Hakim requests one discreet beep.
+export const greetings:Record<Customer,[number,string]>={
+  Amin:[2,'Bah, ku dangar! Kereta kita pandai bagi salam.'],
+  Farah:[3,'Ngam tiga. Ku kira tadi ah.'],
+  Hadi:[2,'Laju bunyi hon kita! Aku masih mencari kasut.'],
+  Murni:[1,'Sekali cukup. Kucing ku pun bangun.'],
+  Iman:[3,'Hon kita lapar kah? Bunyi macam minta nasi katok!'],
+  Nadia:[2,'Dua kali? Sama macam hon sepupuku! Panjang ceritanya…'],
+  Hakim:[1,'👍'],
+  Aisyah:[3,'Tiga bintang untuk hon. Lima untuk kita!'],
+  Rafi:[2,'Ngam masanya. Jam ku pun kalah.'],
+  Nina:[1,'Astah! Ku ingat alarm ku tadi.'],
+  Danish:[3,'Hon ani pakai minyak kah elektrik?'],
+  Suri:[1,'Bah, sabar ah. Selipar ku tinggal sebelah.']
+};
+export const smallTalk:Record<Customer,string>={
+  Amin:'Kalau kita lapar, singgah makan dulu pun boleh.',
+  Farah:'Aircon 23 darjah ah. 22 sejuk. 24 panas.',
+  Hadi:'Meeting pukul 10. Rupanya esuk.',
+  Murni:'Seat belt sudah. Beg ku pun pakai seat belt.',
+  Iman:'Kalau kereta ani pandai becakap, mesti ia minta cuti.',
+  Nadia:'Pernah ku tersalah masuk kereta. Sekali atu kereta bapaku.',
+  Hakim:'… siuk.',
+  Aisyah:'Parking lurus tadi atu layak masuk berita!',
+  Rafi:'Ku pasang tiga alarm. Tiga-tiga ku snooze.',
+  Nina:'Pelahan ah, teh tarik ku alum pakai seat belt.',
+  Danish:'Kalau GPS sesat, siapa ia betanya?',
+  Suri:'Inda apa lambat. Ku bawa buku dua buah.'
+};

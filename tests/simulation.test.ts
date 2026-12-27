@@ -101,3 +101,67 @@ test('Lagoon promenade leaves the starting junction and north entrance open',()=
   for(const i of [0,11,12,13])assert.equal(clear(i),false);
   for(const i of [1,5,9])assert.equal(clear(i),true);
 });
+
+import {cars,type Stats} from '../src/simulation.ts';
+import {greetings,smallTalk} from '../src/customers.ts';
+test('Garage migration preserves old upgrade access and allows buying out of order',()=>{
+  const s=new Simulation(net);
+  const {owned,paint,tips,duck,...legacy}=s.stats;
+  s.stats=migrate({...legacy,car:2,cash:500} as Stats);
+  assert.deepEqual(s.stats.owned,[0,1,2]);
+  assert.equal(s.stats.car,2);
+  assert.equal(s.stats.duck,false);
+  assert.ok(s.selectCar(0));
+  assert.ok(s.buy(3));
+  assert.equal(s.stats.cash,110);
+  assert.ok(!s.buy(3));
+  assert.ok(s.selectCar(2));
+  assert.deepEqual(migrate(s.stats).owned,[0,1,2,3]);
+  const fresh=new Simulation(net);
+  fresh.stats.cash=500;
+  assert.equal(fresh.selectCar(3),false);
+  assert.ok(fresh.buy(3));
+  assert.deepEqual(migrate(fresh.stats).owned,[0,3]);
+  assert.ok(fresh.buy(0)===false);
+  assert.ok(!fresh.buy(6));
+  assert.equal(fresh.stats.cash,110);
+});
+test('Every car has a distinct launch and steers in both directions',()=>{
+  const speeds=new Set<number>();
+  cars.forEach((_,index)=>{
+    for(const steer of [-1,1]){
+      const s=new Simulation(net);
+      s.stats.car=index;
+      const start=s.heading;
+      for(let n=0;n<30;n++)s.tick(1/60,{throttle:1,brake:false,assist:false,steer});
+      assert.ok((s.heading-start)*steer<0);
+      speeds.add(s.speed);
+    }
+  });
+  assert.equal(speeds.size,cars.length);
+});
+test('Only stopped pickup honks count and delivery credits a single optional tip',()=>{
+  const s=new Simulation(net),j=s.jobs[0];
+  s.choose(j.id);
+  s.speed=3;
+  s.honk();
+  assert.equal(s.beeps,0);
+  s.p=[999,999];s.speed=0;s.now++;s.honk();
+  assert.equal(s.beeps,0);
+  s.p=data.nodes[s.target!];
+  for(let i=0;i<4;i++){s.now++;assert.ok(s.honk());assert.equal(s.honk(),false)}
+  assert.equal(s.beeps,greetings[j.person][0]);
+  assert.equal(s.stats.cash,100);
+  assert.ok(s.interact());
+  s.now+=13;
+  for(let i=0;i<3;i++)s.tick(.02,{assist:false,steer:0,brake:true,throttle:0});
+  assert.equal(s.events.filter(e=>e.includes(smallTalk[j.person])).length,1);
+  s.p=data.nodes[s.target!];
+  assert.ok(s.interact());
+  assert.ok(!s.interact());
+  assert.equal(s.stats.tips,3);
+  assert.equal(s.stats.cash,103+j.pay);
+  assert.equal(s.stats.history[0].delta,j.pay+3);
+  s.choose(s.jobs[0].id);
+  assert.equal(s.beeps,0);
+});
