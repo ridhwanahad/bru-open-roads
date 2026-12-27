@@ -5,14 +5,104 @@ export function migrate(s:Stats):Stats {
   const car=Number.isInteger(s.car)&&cars[s.car]?s.car:0;
   const owned=Array.isArray(s.owned)?s.owned.filter(i=>Number.isInteger(i)&&cars[i]):cars.map((_,i)=>i).slice(0,car+1);
   const paint=Number.isInteger(s.paint)&&s.paint>=0&&s.paint<paints.length?s.paint:0;
-  return {...structuredClone(defaults),...s,car,owned:[...new Set([0,...owned,car])],paint,tips:Number.isSafeInteger(s.tips)?s.tips:0,career:s.career??career(s.completed),guided:s.guided??(s.completed>0)};
+  const clean=structuredClone(defaults);
+  for(const key of Object.keys(clean) as (keyof Stats)[]){
+    if(Object.hasOwn(s,key))Object.assign(clean,{[key]:s[key]});
+  }
+  return {...clean,car,owned:[...new Set([0,...owned,car])],paint,tips:Number.isSafeInteger(s.tips)?s.tips:0,career:s.career??career(s.completed),guided:s.guided??(s.completed>0)};
 }
 const KEY='bru-open-roads-v1';
-function valid(v:unknown):v is Stats{return !!v&&typeof v==='object'&&Number.isFinite((v as Stats).cash)&&(v as Stats).cash>=0
+export function valid(v:unknown):v is Stats{return !!v&&typeof v==='object'&&Number.isFinite((v as Stats).cash)&&(v as Stats).cash>=0
   &&Number.isSafeInteger((v as Stats).completed)&&(v as Stats).completed>=0
   &&Array.isArray((v as Stats).history)&&typeof (v as Stats).company==='string'
   &&['fuel','condition','rating','car','time'].every(k=>Number.isFinite((v as Record<string,unknown>)[k]))
   &&(!(v as Stats).career||Array.isArray((v as Stats).career.services)&&Number.isSafeInteger((v as Stats).career.xp))}
-export async function load():Promise<Stats> {try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(valid(v))return migrate(v);}catch{}
- try{const backed=await new Promise<unknown>(resolve=>{const rq=indexedDB.open(KEY,1);let finished=false;const finish=(v:unknown)=>{if(!finished){finished=true;resolve(v)}};setTimeout(()=>finish(null),700);rq.onupgradeneeded=()=>rq.result.createObjectStore('save');rq.onerror=()=>finish(null);rq.onsuccess=()=>{const db=rq.result;try{const req=db.transaction('save').objectStore('save').get('main');req.onsuccess=()=>{finish(req.result);db.close()};req.onerror=()=>{finish(null);db.close()}}catch{finish(null);db.close()}}});if(valid(backed))return migrate(backed)}catch{}return structuredClone(defaults)}
-export function save(stats:Stats){try{localStorage.setItem(KEY,JSON.stringify(stats));}catch{}try{const rq=indexedDB.open(KEY,1);rq.onupgradeneeded=()=>rq.result.createObjectStore('save');rq.onsuccess=()=>{const db=rq.result;let tx=db.transaction('save','readwrite');tx.objectStore('save').put(stats,'main');tx.oncomplete=()=>db.close()}}catch{}}
+
+import {people,type Simulation,type Job,type Service} from './simulation.ts';
+import {greetings} from './customers.ts';
+import type {Point} from './world.ts';
+
+export type Preferences={lesson:number,lang:string,muted:boolean};
+export function checkpoint(sim:Simulation,prefs:Preferences){
+  const {active,p,heading,weather,weatherClock,cleanJob,beeps}=sim;
+  return {...structuredClone(sim.stats),savedAt:Date.now(),drive:{
+    version:1,p:[...p] as Point,heading,weather,weatherClock,...prefs,
+    mission:active?{job:{...active},phase:sim.phase,beeps,cleanJob,
+      from:sim.net.data.stops[active.from].name,to:sim.net.data.stops[active.to].name,
+      elapsed:sim.now-sim.lastJobTime,chat:sim.chatAt===Infinity?null:Math.max(0,sim.chatAt-sim.now)}:null
+  }};
+}
+export type Snapshot=ReturnType<typeof checkpoint>;
+type Stored=Stats&Partial<Pick<Snapshot,'savedAt'|'drive'>>;
+const bounded=(x:number,max:number)=>Number.isFinite(x)&&x>=0&&x<=max;
+const services:Service[]=['Ride','Food','Express','Logistics'];
+export function restore(sim:Simulation,s:Stored){
+  sim.stats=migrate(s);sim.generate();
+  const d=s.drive;
+  if(!d||d.version!==1||!Array.isArray(d.p)||d.p.length!==2||
+     !bounded(Math.abs(d.p[0]),588)||!bounded(Math.abs(d.p[1]),738)||
+     !d.p.every(Number.isFinite)||!Number.isFinite(d.heading))return null;
+  const road=sim.net.nearestRoad(d.p);
+  if(road.d>38||sim.net.blocked(d.p)||(sim.net.onWater(d.p)&&road.d>road.w*.57+.7))return null;
+  const m=d.mission;
+  if(m){
+    const j:Job=m.job,stops=sim.net.data.stops;
+    if(!j||!people.includes(j.person)||!services.includes(j.service)||
+      !Number.isSafeInteger(j.from)||!Number.isSafeInteger(j.to)||j.from===j.to||
+      !stops[j.from]||!stops[j.to]||stops[j.from].name!==m.from||stops[j.to].name!==m.to||
+      !Number.isSafeInteger(j.pay)||!bounded(j.pay,1000)||!Number.isSafeInteger(j.id)||
+      (m.phase!=='pickup'&&m.phase!=='drop')||typeof m.cleanJob!=='boolean'||
+      !bounded(m.elapsed,1e8)||!Number.isInteger(m.beeps)||!bounded(m.beeps,greetings[j.person][0]))return null;
+    sim.active={...j};sim.phase=m.phase;sim.beeps=m.beeps;sim.cleanJob=m.cleanJob;
+    sim.lastJobTime=sim.now-m.elapsed;
+    sim.chatAt=m.chat!==null&&bounded(m.chat,12)?sim.now+m.chat:Infinity;
+    sim.target=sim.stopNode(m.phase==='pickup'?j.from:j.to);
+  }
+  sim.p=[...d.p];sim.heading=d.heading;sim.speed=0;sim.steerInput=0;
+  sim.weather=d.weather==='rain'?'rain':'clear';
+  sim.weatherClock=bounded(d.weatherClock,95)?d.weatherClock:0;
+  sim.refreshRoute();
+  return {lesson:Number.isInteger(d.lesson)&&bounded(d.lesson,4)?d.lesson:0,
+    lang:['bn','ms','en'].includes(d.lang)?d.lang:'bn',muted:d.muted===true};
+}
+
+// One record contains both the wallet and the journey, including the transition
+// from active fare to completed fare. Never save a live reference to mutable state.
+let connection:Promise<IDBDatabase>|undefined;
+function database(){
+  return connection??=new Promise<IDBDatabase>((resolve,reject)=>{
+    const rq=indexedDB.open(KEY,1);
+    rq.onupgradeneeded=()=>rq.result.createObjectStore('save');
+    rq.onerror=rq.onblocked=()=>reject(Error('Local backup unavailable'));
+    rq.onsuccess=()=>resolve(rq.result);
+  });
+}
+export async function load():Promise<Stored>{
+  let primary:Stored|undefined;
+  try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(valid(v))primary=v}catch{}
+  try{
+    const backup=await Promise.race([
+      database().then(db=>new Promise<Stored|undefined>(resolve=>{
+        const r=db.transaction('save').objectStore('save').get('main');
+        r.onsuccess=()=>resolve(valid(r.result)?r.result:undefined);
+        r.onerror=()=>resolve(undefined);
+      })),
+      new Promise<undefined>(resolve=>setTimeout(resolve,1800))
+    ]);
+    if(backup&&(!primary||(backup.savedAt??0)>(primary.savedAt??0)))return backup;
+  }catch{}
+  return primary??structuredClone(defaults);
+}
+export async function save(record:Snapshot){
+  let stored=false;
+  try{localStorage.setItem(KEY,JSON.stringify(record));stored=true}catch{}
+  try{
+    const db=await database();
+    await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction('save','readwrite');
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject();
+      tx.objectStore('save').put(record,'main');
+    });
+    return true;
+  }catch{return stored}
+}

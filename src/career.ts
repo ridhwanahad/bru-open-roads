@@ -34,6 +34,8 @@ export function profile(s:Stats) {
     <p>Horn tips · BND ${s.tips} &nbsp; Garage · ${s.owned.length} cars</p>
     <p>Best fare BND ${c.bestPay} · Best clean streak ${c.bestClean}</p>
     <p>100 XP per job. +25 each for a new service, no impact and five stars.</p></div>
+    <div class="job"><span class="eyebrow">DAILY DRIVE · UTC</span>
+    <h3>Three jobs · BND 10</h3><p>${s.daily.day===new Date().toISOString().slice(0,10)&&s.daily.count>=3?'Bonus collected':(s.daily.day===new Date().toISOString().slice(0,10)?s.daily.count:0)+' / 3 deliveries today'}</p></div>
     <div class="job"><h3>Badges</h3>${badges.map(([label,n,target])=>
       `<p>${n>=target?'🏅':'○'} ${label} · ${Math.min(n,target)}/${target}</p>`).join('')}
     <small>Safe hands requires three consecutive collision-free jobs.</small></div>
