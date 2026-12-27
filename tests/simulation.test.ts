@@ -94,3 +94,10 @@ test('Each customer has a distinct voice and responds to service quality',()=>{
   assert.equal(s.stats.career.perfect,0);
   assert.ok(s.events.at(-1)?.includes(customers.Farah.impact));
 });
+
+import {promenadeClear} from '../src/landmarks.ts';
+test('Lagoon promenade leaves the starting junction and north entrance open',()=>{
+  const clear=(i:number)=>promenadeClear(data,102+Math.sin(i*.22)*3,20+i*10.8);
+  for(const i of [0,11,12,13])assert.equal(clear(i),false);
+  for(const i of [1,5,9])assert.equal(clear(i),true);
+});
