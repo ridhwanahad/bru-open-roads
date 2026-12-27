@@ -89,7 +89,14 @@ export async function load():Promise<Stored>{
       })),
       new Promise<undefined>(resolve=>setTimeout(resolve,1800))
     ]);
-    if(backup&&(!primary||(backup.savedAt??0)>(primary.savedAt??0)))return backup;
+    if(backup&&(!primary||(backup.savedAt??0)>(primary.savedAt??0))){
+      try{localStorage.setItem(KEY,JSON.stringify(backup))}catch{}
+      return backup;
+    }
+    // Browsers can abort an asynchronous pagehide transaction. Repair the
+    // backup before offering Continue, without changing the save timestamp.
+    if(primary?.drive&&primary.savedAt&&(!backup||primary.savedAt>(backup.savedAt??0)))
+      await Promise.race([save(primary as Snapshot),new Promise(resolve=>setTimeout(resolve,900))]);
   }catch{}
   return primary??structuredClone(defaults);
 }

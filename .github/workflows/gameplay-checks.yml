@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/**'
       - 'tests/**'
+      - 'supabase/**'
       - 'index.html'
       - 'public/data/**'
 permissions:
@@ -43,3 +44,21 @@ jobs:
           name: driving-screenshots
           path: screenshots/
           retention-days: 5
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: psql -X -v ON_ERROR_STOP=1 -h localhost -U postgres -f tests/database.sql
+        env:
+          PGPASSWORD: local_ci_only

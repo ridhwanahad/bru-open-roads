@@ -78,7 +78,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  }
  function doAction(){if(sim.interact()){if(!sim.active)finishGuide();assisted=false;update();persist();if(opened)panel()}}
  function setAssist(){if(!sim.active){toast(tr('Pilih job dulu ah.','Choose a job first.','Pilih tugasan dahulu.'));return}assisted=!assisted;update()}
- function open(){opened=true;$('drawer').hidden=false;resetInput();panel()}
+ function open(){persist();opened=true;$('drawer').hidden=false;resetInput();panel()}
  function close(){opened=false;view.showroom=false;document.body.classList.remove('showroom');$('drawer').hidden=true;resetInput()}
  function toggle(){opened?close():open()}
  function welcome(show:boolean){
