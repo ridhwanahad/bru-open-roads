@@ -76,8 +76,8 @@ function clock(position:Point){const g=new THREE.Group();g.position.set(position
  // Distinctive tapering turquoise monument with exposed circular faces, not a box tower.
  lathe(g,teal,[[0,0],[.38,0],[.55,2.1],[.95,4.65],[.55,5.5],[.1,7.15],[0,7.6]],0,.12,0,4);
  for(let i=0;i<3;i++){const f=new THREE.Group();f.rotation.y=i*Math.PI*2/3+.5;cyl(f,teal,.6,.30,1.6,0,4.5,.7,12).rotation.x=Math.PI/2;
- const back=cyl(f,teal,.84,.84,.27,0,4.5,1.52,40);back.rotation.x=Math.PI/2;const face=add(f,new THREE.CircleGeometry(.78,40),white,0,4.5,1.667);for(let k=0;k<12;k++){let a=k*Math.PI/6;const t=box(f,black,.035,.10,.018,Math.sin(a)*.67,4.5+Math.cos(a)*.67,1.69);t.rotation.z=-a}
- for(const[len,ang]of [[.57,-.7],[.38,1.27]]){const hand=box(f,black,.042,len,.02,-Math.sin(ang)*len*.42,4.5+Math.cos(ang)*len*.42,1.70);hand.rotation.z=ang}g.add(f)}return g;
+ const back=cyl(f,teal,.84,.84,.27,0,4.5,1.52,40);back.rotation.x=Math.PI/2;const rim=add(f,new THREE.RingGeometry(.78,.83,40),white,0,4.5,1.668);const face=add(f,new THREE.CircleGeometry(.78,40),white,0,4.5,1.667);for(let k=0;k<12;k++){let a=k*Math.PI/6;const t=box(f,black,.035,.10,.018,Math.sin(a)*.67,4.5+Math.cos(a)*.67,1.69);t.rotation.z=-a}
+ for(const[len,ang]of [[.57,-.7],[.38,1.27]]){const hand=box(f,black,.042,len,.02,-Math.sin(ang)*len*.42,4.5+Math.cos(ang)*len*.42,1.70);hand.rotation.z=ang}add(f,new THREE.CircleGeometry(.065,12),black,0,4.5,1.72);g.add(f)}return g;
 }
 function bake(g:THREE.Group){
  g.updateMatrixWorld(true);const buckets=new Map<string,{material:THREE.Material,geos:THREE.BufferGeometry[]}>(),lines:THREE.Line[]=[];

@@ -40,3 +40,4 @@
 }
 
 @media(pointer:coarse),(max-width:800px){.brand small{white-space:nowrap;font-size:6.4px}.brand{min-width:108px}#mapbox div span{white-space:nowrap;flex-shrink:0}.stick-thumb span{font-variant-emoji:text}}
+nav{flex-wrap:wrap}#skip{padding:5px;font-size:12px}progress{accent-color:var(--mint);width:100%}

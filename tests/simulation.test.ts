@@ -12,3 +12,44 @@ test('economy rejects unaffordable car; refuel and repair deduct cost',()=>{cons
 test('GPS assisted pickup and delivery can traverse both routes',()=>{const s=new Simulation(net);assert.ok(s.choose(s.jobs[0].id));let elapsed=0;for(let phase=0;phase<2;phase++){let done=false;for(let i=0;i<60*220;i++){s.tick(1/60,{throttle:0,steer:0,brake:false,assist:true});if(s.interact()){done=true;break}elapsed+=1/60;}assert.ok(done,`phase ${phase}: at ${s.p}, target ${data.nodes[s.target!]}; ${elapsed}s`)}assert.equal(s.stats.completed,1)});
 
 test('Manual steering and reverse stay outside unbridged mapped water',()=>{const s=new Simulation(net);for(let i=0;i<480;i++){s.tick(1/60,{throttle:i<240?1:-.8,steer:i<240?-.75:.6,brake:false,assist:false});const r=net.nearestRoad(s.p);assert.ok(!net.onWater(s.p)||r.d<=r.w*.57+.7,'car left roadway into water')}});
+
+import {career,reward,tierIndex,profile} from '../src/career.ts';
+import {migrate} from '../src/save.ts';
+test('Legacy driver retains wallet, history and mission credit',()=>{
+  const {career:old,guided,...legacy}=new Simulation(net).stats;
+  legacy.completed=7;
+  legacy.cash=280;
+  legacy.history.push({label:'BRU Food',delta:12});
+  const migrated=migrate(legacy as typeof Simulation.prototype.stats);
+  assert.equal(migrated.cash,280);
+  assert.deepEqual(migrated.history,legacy.history);
+  assert.equal(migrate(migrated).career.xp,700);
+  assert.equal(migrated.career.perfect,0);
+});
+test('Tier boundaries, streak reset, badges and best fare',()=>{
+  [0,150,500,1200,2500,5000,10000].forEach((xp,i)=>{
+    assert.equal(tierIndex(xp),i);
+    if(i)assert.equal(tierIndex(xp-1),i-1);
+  });
+  const c=career();
+  for(const type of ['Ride','Food','Logistics','Express','Ride'] as const)reward(c,type,36,true,5);
+  assert.equal(reward(c,'Ride',10,false,4),100);
+  assert.equal(c.bestClean,5);
+  assert.equal(c.clean,0);
+  assert.equal(c.bestPay,36);
+  const html=profile({...new Simulation(net).stats,career:c});
+  for(const badge of ['Safe hands','All services','Customer favourite'])assert.ok(html.includes('🏅 '+badge));
+});
+test('A clipped front corner blocks the car and removes clean bonus',()=>{
+  const world=new Network(data),s=new Simulation(world);
+  s.choose(s.jobs[0].id);
+  const [x,z]=s.p;
+  world.blocked=([a,b])=>a>x+.7&&b>z+1.6;
+  s.heading=0;s.speed=6;
+  s.tick(.03,{throttle:1,steer:0,assist:false,brake:false});
+  assert.deepEqual(s.p,[x,z]);
+  assert.equal(s.cleanJob,false);
+  s.p=data.nodes[s.target!];s.interact();
+  s.p=data.nodes[s.target!];s.interact();s.interact();
+  assert.equal(s.stats.career.xp,150);
+});
