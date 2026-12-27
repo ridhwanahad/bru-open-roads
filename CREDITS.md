@@ -6,3 +6,5 @@
 * People, services, company names, prices and dialogue are fictional and illustrative. No real transport operator, retailer or government endorsement is implied.
 * v0.2 visual study: original landmark geometry based on the real silhouettes of the [Omar Ali Saifuddien Mosque](https://www.bruneitourism.com/places/omar-ali-saifuddien-mosque/), Royal Regalia Museum (white geometrically decorated dome and red trim), and Brunei Clock Tower (turquoise tapered sculpture and circular clock faces). Visual comparison references only: [Asian Overland museum photograph](https://asianoverland.com.my/destinations/brunei/), [BSB clock image](https://timetravelafif.blogspot.com/2014/02/brunei-part-4-bandar-seri-begawan.html), [NCL museum reference](https://www.ncl.com/cruises-to/muara-brunei). No photographs, trademarks or third-party models are embedded.
 * Copernicus DEM GLO-90 via [Open-Meteo](https://open-meteo.com/en/docs/elevation-api); see public/data/TERRAIN-LICENSE.md. Terrain is separate from ODbL map data.
+
+* [Bandar architectural photo references and modelling notes](docs/architecture.md)

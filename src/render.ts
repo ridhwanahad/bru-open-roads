@@ -1,3 +1,5 @@
+import {Architecture} from './architecture.ts';
+import {hip} from './frontage.ts';
 import {buildingShade,frond} from './streetscape.ts';
 import {DriverCar} from './vehicle.ts';
 import {resident} from './residents.ts';
@@ -76,9 +78,9 @@ export class View{
 
  batch(data.green.map(p=>flat(p,.002)),mat(0x527953));
  // True OSM footprint meshes styled with original architecture, roof caps and facade details.
- const colors=[0xe5d1ae,0xf5edda,0xa8c4cc,0xcba083,0xb7c3b0,0xd9b09b,0x92b1ae];const bgs=colors.map(()=>[] as THREE.BufferGeometry[]),roofs:THREE.BufferGeometry[]=[],houseRoofs:THREE.BufferGeometry[]=[],stiltPiles:THREE.BufferGeometry[]=[];const windowTransforms:THREE.Matrix4[]=[];const awnings:THREE.Matrix4[]=[];const bands:THREE.Matrix4[]=[];const doors:THREE.Matrix4[]=[];
+ const colors=[0xf5e4ca,0xf8efda,0xbccecf,0xe9c7ac,0xc6d6bf,0xeec5b1,0xb8c1bd];const bgs=colors.map(()=>[] as THREE.BufferGeometry[]),roofs:THREE.BufferGeometry[]=[],houseRoofs:THREE.BufferGeometry[]=[],stiltPiles:THREE.BufferGeometry[]=[];const architecture=new Architecture(net);
  const addInstance=(arr:THREE.Matrix4[],x:number,y:number,z:number,sx:number,sy:number,sz:number,rot:number)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,rot,0);dummy.updateMatrix();arr.push(dummy.matrix.clone())}
- data.buildings.forEach((b,i)=>{if(b.p.length<3)return;let h=b.h;if(b.landmark==='mosque')h=11.9;let idx=b.landmark?1:Math.floor(rand(i+21)*colors.length);const cen:Point=[b.p.reduce((n,p)=>n+p[0],0)/b.p.length,b.p.reduce((n,p)=>n+p[1],0)/b.p.length],waterHouse=b.kind==='house'&&data.water.some(poly=>inPolygon(cen,poly));const base=waterHouse?1.3:0;const wall=extrusion(b.p,h);wall.translate(0,base,0);
+ data.buildings.forEach((b,i)=>{if(b.p.length<3)return;let h=b.h;if(b.landmark==='mosque')h=11.9;let idx=b.landmark?1:Math.floor(rand(i+21)*colors.length);const cen:Point=[b.p.reduce((n,p)=>n+p[0],0)/b.p.length,b.p.reduce((n,p)=>n+p[1],0)/b.p.length],waterHouse=!b.landmark&&net.onWater(cen);const base=waterHouse?1.3:0;const wall=extrusion(b.p,h);wall.translate(0,base,0);
  const heights=wall.getAttribute('position'),shading=[];
  for(let v=0;v<heights.count;v++){
    const f=.61+.39*Math.min(1,heights.getY(v)/4);
@@ -86,11 +88,36 @@ export class View{
  }
  wall.setAttribute('color',new THREE.Float32BufferAttribute(shading,3));
  bgs[idx].push(wall);
- if(b.kind==='house'){let verts:number[]=[];for(let k=0;k<b.p.length;k++){const a=b.p[k],c=b.p[(k+1)%b.p.length];verts.push(a[0],h+base,a[1],c[0],h+base,c[1],cen[0],h+base+1.8,cen[1])}let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.computeVertexNormals();houseRoofs.push(geo);if(waterHouse)for(const p of b.p){let pole=new THREE.CylinderGeometry(.12,.15,1.5,6);pole.translate(p[0],.70,p[1]);stiltPiles.push(pole)}}
- else roofs.push(flat(b.p,h+.04));if(b.kind==='commercial'&&!b.landmark){for(let j=0;j<b.p.length;j++){let a=b.p[j],c=b.p[(j+1)%b.p.length],l=distance(a,c),n=Math.min(16,Math.floor(l/3));if(n<1)continue;let yaw=Math.atan2(c[0]-a[0],c[1]-a[1]),nx=Math.cos(yaw),nz=-Math.sin(yaw);for(let k=0;k<n;k++){const t=(k+.5)/n,x=a[0]+(c[0]-a[0])*t,z=a[1]+(c[1]-a[1])*t;for(let level=1;level<h/2.5;level++)addInstance(windowTransforms,x,level*2.2,z,.12,.95,1.2,yaw);if(j===0||l>12&&this.net.nearestRoad([(a[0]+c[0])/2,(a[1]+c[1])/2]).d<14){addInstance(awnings,x,2.05,z,1.8,.17,Math.min(3,l/n),yaw);addInstance(doors,x,.9,z,.16,1.75,Math.min(2,l/n*.8),yaw)};if(k===0)for(let f=2.5;f<h;f+=2.5)addInstance(bands,(a[0]+c[0])/2,f,(a[1]+c[1])/2,.20,.10,l,yaw)}}}
- else if(!b.landmark){const a=b.p[0],c=b.p[1],p:[number,number]=[(a[0]+c[0])/2,(a[1]+c[1])/2];addInstance(windowTransforms,p[0],1.7,p[1],.1,.9,1.2,Math.atan2(c[0]-a[0],c[1]-a[1]))}});
- const wallTex=noiseTexture('#e6ded0','stucco');wallTex.repeat.set(.25,.25);bgs.forEach((gs,i)=>batch(gs,new THREE.MeshStandardMaterial({color:colors[i],vertexColors:true,map:wallTex,roughness:.94})));batch(roofs,mat(0x777b74));batch(houseRoofs,new THREE.MeshStandardMaterial({color:0x8c5340,side:THREE.DoubleSide,roughness:.94}));batch(stiltPiles,mat(0x594d38));
- const inst=(geo:THREE.BufferGeometry,m:THREE.Material,mats:THREE.Matrix4[])=>{const tiles=new Map<string,THREE.Matrix4[]>();for(const x of mats){const [a,b]=[Math.floor(x.elements[12]/135),Math.floor(x.elements[14]/135)],k=a+':'+b;const v=tiles.get(k)??[];v.push(x);tiles.set(k,v)}for(const [k,list] of tiles){const o=new THREE.InstancedMesh(geo,m,list.length);list.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere();this.scene.add(o);const [x,z]=k.split(':').map(Number);this.chunks.push({mesh:o,x:(x+.5)*135,z:(z+.5)*135})}};inst(box(1,1,1),mat(0x334e54,.35),windowTransforms);inst(box(1,1,1),mat(0xa96543),awnings);inst(box(1,1,1),mat(0xd7d6cb),bands);inst(box(1,1,1),mat(0x29434b,.45),doors);
+ architecture.add(b,i,base);
+ if(waterHouse||b.kind==='house'){
+   const verts:number[]=[],ridge=hip(b.p);
+   const eave=h+base;
+   if(ridge){
+     const rise=Math.max(.8,Math.min(2.4,distance(ridge[0],ridge[1])*.27));
+     for(const pt of ridge)verts.push(pt[0],eave+(b.p.includes(pt)?0:rise),pt[1]);
+   }else{
+     for(let k=0;k<b.p.length;k++){
+       const a=b.p[k],c=b.p[(k+1)%b.p.length];
+       verts.push(a[0],eave,a[1],c[0],eave,c[1],cen[0],eave+1.8,cen[1]);
+     }
+   }
+   const geo=new THREE.BufferGeometry();
+   geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+   geo.computeVertexNormals();
+   const tint=new THREE.Color([0xa3503e,0x537d80,0x9b6149,0x516c76,0xb74936,0x8f896b][i%6]);
+   const shades:number[]=[];
+   for(let j=0;j<verts.length;j+=3)shades.push(tint.r,tint.g,tint.b);
+   geo.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
+   houseRoofs.push(geo);
+   if(waterHouse)for(const p of b.p){
+     const pole=new THREE.CylinderGeometry(.12,.15,1.5,6);
+     pole.translate(p[0],.70,p[1]);stiltPiles.push(pole);
+   }
+ }else roofs.push(flat(b.p,h+.04));
+ });
+ architecture.finish(this.scene,this.chunks);
+ const wallTex=noiseTexture('#e6ded0','stucco');wallTex.repeat.set(.25,.25);bgs.forEach((gs,i)=>batch(gs,new THREE.MeshStandardMaterial({color:colors[i],vertexColors:true,map:wallTex,roughness:.94})));batch(roofs,mat(0x777b74));batch(houseRoofs,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.94}));batch(stiltPiles,mat(0x594d38));
+ const inst=(geo:THREE.BufferGeometry,m:THREE.Material,mats:THREE.Matrix4[])=>{const tiles=new Map<string,THREE.Matrix4[]>();for(const x of mats){const [a,b]=[Math.floor(x.elements[12]/135),Math.floor(x.elements[14]/135)],k=a+':'+b;const v=tiles.get(k)??[];v.push(x);tiles.set(k,v)}for(const [k,list] of tiles){const o=new THREE.InstancedMesh(geo,m,list.length);list.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere();this.scene.add(o);const [x,z]=k.split(':').map(Number);this.chunks.push({mesh:o,x:(x+.5)*135,z:(z+.5)*135})}};
  // Hand-authored landmark silhouettes from official and visual references.
  addBruneiLandmarks(this.scene,data);this.updateSigns=streetSigns(net,this.scene);
  const trunks:THREE.Matrix4[]=[],crowns:THREE.Matrix4[]=[],palms:THREE.Matrix4[]=[],poles:THREE.Matrix4[]=[],lamps:THREE.Matrix4[]=[];

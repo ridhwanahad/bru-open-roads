@@ -49,27 +49,84 @@ function mosque(position:Point){const g=new THREE.Group();g.position.set(positio
  cyl(g,pale,10.6,10.6,.42,0,18.85,0,48);
  lathe(g,gold,[[0,0],[10.1,0],[10.5,1.15],[10.3,3.6],[9.2,5.9],[7.3,7.65],[5.0,8.9],[2.35,9.75],[.6,10.15],[0,10.8]],0,19.0,0,64);
  lathe(g,pale,[[0,0],[.65,0],[.62,.9],[.22,2.4],[0,3.5]],0,29.5,0,16);cyl(g,gold,.02,.08,1.3,0,33.2,0,8);
+ // Close the gap between the mapped core and the hand-built arcades.
+ // Upper clerestory and deep reveals follow the long sides of the prayer hall.
+ for(const sign of [-1,1]){
+   box(g,cream,46.3,10.6,.38,0,6.22,sign*14.4);
+   box(g,pale,47,.44,.9,0,8.47,sign*14.42);
+   box(g,stone,45.9,.18,.64,0,8.18,sign*14.43);
+   box(g,dark,32,1.28,.10,0,10.1,sign*14.64);
+   for(let k=-20;k<=20;k++)box(g,pale,.11,1.36,.18,k*.8,10.1,sign*14.71);
+   box(g,pale,32.6,.2,.36,0,10.79,sign*14.7);
+   box(g,pale,32.6,.2,.36,0,9.41,sign*14.7);
+   box(g,cream,.36,10.6,28.9,sign*23.1,6.22,0);
+   box(g,pale,.88,.45,29.6,sign*23.15,8.47,0);
+   box(g,pale,46,.28,.75,0,1.88,sign*14.38);
+ }
+ for(let i=0;i<4;i++){
+   const r=10.42-i*.09;
+   cyl(g,i===0?gold:pale,r,r,.15,0,18.91-i*.18,0,48);
+ }
  // Repeated pointed arches and classical pilasters along the exterior.
  for(const z of [-14.7,14.7])for(let i=0;i<9;i++){let x=(i-4)*4.6;pointedWindow(g,x,2.0,z,z>0?0:Math.PI,1.93,4.75);box(g,pale,.36,8,.5,x+2.1,5.6,z)}
  for(const x of [-23.4,23.4])for(let i=0;i<5;i++){let z=(i-2)*5.0;pointedWindow(g,x,2.0,z,x>0?Math.PI/2:-Math.PI/2,1.95,4.85);box(g,pale,.50,8,.35,x,5.6,z+2.25)}
  for(const x of [-22.0,22.0])for(const z of [-12.2,12.2])smallTower(g,x,z,14.9);
  // Tall minaret, octagonal balcony and gilded crown.
- const mx=-20.5,mz=12.0;cyl(g,cream,1.46,1.87,27,mx,13.5,mz,12);cyl(g,pale,2.42,2.42,.55,mx,26.8,mz,12);
+ const mx=-20.5,mz=12.0;cyl(g,cream,1.46,1.87,27,mx,13.5,mz,8);cyl(g,pale,2.42,2.42,.55,mx,26.8,mz,12);
  for(let i=0;i<12;i++){let a=i*2*Math.PI/12;cyl(g,pale,.11,.11,2.5,mx+Math.cos(a)*1.76,28.1,mz+Math.sin(a)*1.76,6)}
  cyl(g,pale,2.25,2.25,.48,mx,29.6,mz,12);lathe(g,gold,[[0,0],[2.13,0],[2.24,.55],[1.68,1.75],[.6,2.6],[0,3.35]],mx,30,mz,32);cyl(g,pale,.025,.10,2,mx,34.3,mz,8);
+ for(const y of [17,24.8,25.4,26.3])cyl(g,pale,1.89,1.89,.21,mx,y,mz,8);
+ for(let i=0;i<8;i++){
+   const angle=(i+.5)*Math.PI/4;
+   const strip=box(g,stone,.14,6,.12,mx+Math.sin(angle)*1.48,21,mz+Math.cos(angle)*1.48);
+   strip.rotation.y=angle;
+ }
  // Lagoon-facing arched entrance (east-facing); exterior only.
  const entrance=new THREE.Group();entrance.position.set(24,0,0);entrance.rotation.y=Math.PI/2;box(entrance,cream,8,6,4,0,3,0);pointedWindow(entrance,0,.6,2.03,0,4.3,4.8);lathe(entrance,gold,[[0,0],[3,0],[3,.3],[2.6,1.15],[1.6,1.9],[0,2.1]],0,6,0,24);g.add(entrance);
  for(let i=0;i<7;i++){palm(g,-21+i*7,16.3,5.0);palm(g,-21+i*7,-16.3,4.6)}
  return g;
 }
-function museum(position:Point){const g=new THREE.Group();g.position.set(position[0],0,position[1]);const glass=mat(0x46858d),red=mat(0xb33635);cyl(g,pale,16,16,8,0,4,0,48);cyl(g,glass,16.1,16.1,2.8,0,5.5,0,48);cyl(g,pale,16.4,16.4,.66,0,7.4,0,48);cyl(g,red,16.1,16.1,1.6,0,8.35,0,48);
- for(let i=0;i<48;i++){const a=i*Math.PI/24;const b=box(g,pale,.61,1.2,.13,Math.sin(a)*16.14,8.35,Math.cos(a)*16.14);b.rotation.y=a;const c=box(g,pale,.18,2.8,.14,Math.sin(a)*16.16,5.5,Math.cos(a)*16.16);c.rotation.y=a}
- lathe(g,pale,[[0,0],[16,0],[15.5,2.3],[13.7,4.7],[10.2,7.1],[5.1,8.9],[0,9.7]],0,9.2,0,64);
- // Gold diamond-grid tracery (original geometry, not photographic texture).
- const wire=new THREE.LineBasicMaterial({color:0xc8a465,transparent:true,opacity:.8});
- for(let j=0;j<20;j++){const pts:THREE.Vector3[]=[];for(let k=0;k<=28;k++){let t=k/28,a=j*Math.PI/10+t*1.5,r=16*Math.cos(t*Math.PI/2),y=9.24+9.7*Math.sin(t*Math.PI/2);pts.push(new THREE.Vector3(Math.sin(a)*r,y,Math.cos(a)*r))}g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wire));const pts2=pts.map(v=>new THREE.Vector3(-v.x,v.y,v.z));g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2),wire))}
+function museum(position:Point){const g=new THREE.Group();g.position.set(position[0],2.35,position[1]);
+ // Raise the glazed drum above the mapped roof of the surrounding wings.
+ cyl(g,pale,16,16,2.4,0,-1.16,0,48);const glass=mat(0x46858d),red=mat(0xb33635);cyl(g,pale,16,16,8,0,4,0,48);cyl(g,glass,16.1,16.1,2.8,0,5.5,0,48);cyl(g,pale,16.4,16.4,.66,0,7.4,0,48);cyl(g,red,16.1,16.1,1.6,0,8.35,0,48);
+ // White scallops on the red band and a recessed ribbon of glazing.
+ for(let i=0;i<64;i++){
+   const a=i*Math.PI/32;
+   const motif=new THREE.Shape();
+   motif.moveTo(-.80,0);motif.lineTo(.80,0);
+   motif.bezierCurveTo(.37,0,.45,1.25,0,1.25);
+   motif.bezierCurveTo(-.45,1.25,-.37,0,-.80,0);
+   const petal=add(g,new THREE.ShapeGeometry(motif,5),pale,Math.sin(a)*16.15,7.58,Math.cos(a)*16.15);
+   petal.rotation.y=a;
+   const mullion=box(g,pale,.095,2.86,.14,Math.sin(a)*16.14,5.5,Math.cos(a)*16.14);
+   mullion.rotation.y=a;
+ }
+ for(const y of [4.68,5.45,6.14])cyl(g,pale,16.17,16.17,.065,0,y,0,64);
+ cyl(g,pale,16.36,16.36,.25,0,9.15,0,64);
+ cyl(g,stone,17.32,17.32,.22,0,3.68,0,64);
+ cyl(g,pale,17.42,17.42,.56,0,3.98,0,64);
+ const dome:number[][]=[[0,0],[16,0],[15.5,2.3],[13.7,4.7],[10.2,7.1],[5.1,8.9],[0,9.7]];
+ lathe(g,pale,dome,0,9.2,0,64);
+ // Fit both diagonals to the actual lathe profile. An ellipsoid left gaps.
+ const wire=new THREE.LineBasicMaterial({color:0xb88b45,transparent:true,opacity:.86});
+ for(let j=0;j<24;j++)for(const direction of [-1,1]){
+   const points:THREE.Vector3[]=[];
+   for(let k=0;k<=40;k++){
+     const segment=Math.min(4,Math.floor(k/8)),t=k/8-segment;
+     const [r0,h0]=dome[segment+1],[r1,h1]=dome[segment+2];
+     const r=r0+(r1-r0)*t+.036;
+     const theta=j*Math.PI/12+direction*k*.027;
+     points.push(new THREE.Vector3(Math.sin(theta)*r,9.23+h0+(h1-h0)*t,Math.cos(theta)*r));
+   }
+   g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),wire));
+ }
  lathe(g,pale,[[0,0],[.7,0],[.9,1.1],[.42,3],[0,5]],0,18.7,0,20);
- for(let i=0;i<8;i++){let a=i*Math.PI/4;cyl(g,cream,.48,.55,6.2,Math.cos(a)*16.5,3.1,Math.sin(a)*16.5,12)}
+ for(let i=0;i<12;i++){
+   const a=i*Math.PI/6,x=Math.cos(a),z=Math.sin(a);
+   cyl(g,cream,.38,.45,3.7,x*16.72,1.85,z*16.72,12);
+   cyl(g,pale,.22,.27,2.96,x*16.24,5.7,z*16.24,12);
+   cyl(g,gold,.29,.29,.18,x*16.24,7.07,z*16.24,12);
+ }
  return g;
 }
 function clock(position:Point){const g=new THREE.Group();g.position.set(position[0],0,position[1]);const teal=mat(0x3a849a),white=mat(0xf7f4e5),black=mat(0x203536);cyl(g,stone,1.62,1.62,.16,0,.08,0,32);
