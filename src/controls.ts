@@ -1,6 +1,6 @@
 /** Independent pointer-captured, self-centering analog controls for two thumbs. */
 export const clampAxis=(v:number)=>Math.max(-1,Math.min(1,v));
-export function analogAxis(delta:number,radius:number,deadZone=.10){const v=clampAxis(delta/Math.max(1,radius)),a=Math.abs(v);return a<=deadZone?0:Math.sign(v)*((a-deadZone)/(1-deadZone))**1.18}
+export function analogAxis(delta:number,radius:number,deadZone=.10){const v=clampAxis(delta/Math.max(1,radius)),a=Math.abs(v);return a<=deadZone?0:Math.sign(v)*((a-deadZone)/(1-deadZone))**1.07}
 export interface Joystick {value:number;reset():void}
 export function bindJoystick(root:HTMLElement,axis:'x'|'y',onInput:()=>void):Joystick{
  const thumb=root.querySelector<HTMLElement>('.stick-thumb')!;

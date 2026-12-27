@@ -1,6 +1,6 @@
 {
   "name": "bru-open-roads",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "A Brunei driving and service simulation",
   "scripts": {
     "dev": "vite --host 0.0.0.0",

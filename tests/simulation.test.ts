@@ -12,3 +12,85 @@ test('economy rejects unaffordable car; refuel and repair deduct cost',()=>{cons
 test('GPS assisted pickup and delivery can traverse both routes',()=>{const s=new Simulation(net);assert.ok(s.choose(s.jobs[0].id));let elapsed=0;for(let phase=0;phase<2;phase++){let done=false;for(let i=0;i<60*220;i++){s.tick(1/60,{throttle:0,steer:0,brake:false,assist:true});if(s.interact()){done=true;break}elapsed+=1/60;}assert.ok(done,`phase ${phase}: at ${s.p}, target ${data.nodes[s.target!]}; ${elapsed}s`)}assert.equal(s.stats.completed,1)});
 
 test('Manual steering and reverse stay outside unbridged mapped water',()=>{const s=new Simulation(net);for(let i=0;i<480;i++){s.tick(1/60,{throttle:i<240?1:-.8,steer:i<240?-.75:.6,brake:false,assist:false});const r=net.nearestRoad(s.p);assert.ok(!net.onWater(s.p)||r.d<=r.w*.57+.7,'car left roadway into water')}});
+
+import {career,reward,tierIndex,profile} from '../src/career.ts';
+import {migrate} from '../src/save.ts';
+test('Legacy driver retains wallet, history and mission credit',()=>{
+  const {career:old,guided,...legacy}=new Simulation(net).stats;
+  legacy.completed=7;
+  legacy.cash=280;
+  legacy.history.push({label:'BRU Food',delta:12});
+  const migrated=migrate(legacy as typeof Simulation.prototype.stats);
+  assert.equal(migrated.cash,280);
+  assert.deepEqual(migrated.history,legacy.history);
+  assert.equal(migrate(migrated).career.xp,700);
+  assert.equal(migrated.career.perfect,0);
+});
+test('Tier boundaries, streak reset, badges and best fare',()=>{
+  [0,150,500,1200,2500,5000,10000].forEach((xp,i)=>{
+    assert.equal(tierIndex(xp),i);
+    if(i)assert.equal(tierIndex(xp-1),i-1);
+  });
+  const c=career();
+  for(const type of ['Ride','Food','Logistics','Express','Ride'] as const)reward(c,type,36,true,5);
+  assert.equal(reward(c,'Ride',10,false,4),100);
+  assert.equal(c.bestClean,5);
+  assert.equal(c.clean,0);
+  assert.equal(c.bestPay,36);
+  const html=profile({...new Simulation(net).stats,career:c});
+  for(const badge of ['Safe hands','All services','Customer favourite'])assert.ok(html.includes('🏅 '+badge));
+});
+test('A clipped front corner blocks the car and removes clean bonus',()=>{
+  const world=new Network(data),s=new Simulation(world);
+  s.choose(s.jobs[0].id);
+  const [x,z]=s.p;
+  world.blocked=([a,b])=>a>x+.7&&b>z+1.6;
+  s.heading=0;s.speed=6;
+  s.tick(.03,{throttle:1,steer:0,assist:false,brake:false});
+  assert.deepEqual(s.p,[x,z]);
+  assert.equal(s.cleanJob,false);
+  s.p=data.nodes[s.target!];s.interact();
+  s.p=data.nodes[s.target!];s.interact();s.interact();
+  assert.equal(s.stats.career.xp,150);
+});
+test('Repeated mission payouts reach all seven tiers without duplicate credit',()=>{
+  const s=new Simulation(net),seen=new Set([tierIndex(s.stats.career.xp)]);
+  for(let i=0;i<70;i++){
+    assert.ok(s.choose(s.jobs[i%4].id));
+    for(let stop=0;stop<2;stop++){
+      s.p=[...data.nodes[s.target!]];
+      assert.ok(s.interact());
+    }
+    const xp=s.stats.career.xp;
+    assert.equal(s.interact(),false);
+    assert.equal(s.stats.career.xp,xp);
+    seen.add(tierIndex(xp));
+  }
+  assert.equal(s.stats.completed,70);
+  assert.deepEqual([...seen],[0,1,2,3,4,5,6]);
+});
+
+import {routeMetres} from '../src/map.ts';
+test('Waterfront distance uses the routed graph and geographic scale',()=>{
+  const s=new Simulation(net);
+  s.choose(s.jobs[0].id);
+  assert.equal(routeMetres(s),0);
+  s.interact();
+  assert.ok(routeMetres(s)>distance(s.p,data.nodes[s.target!])/data.metadata.scale);
+});
+
+import {customers,feedback} from '../src/customers.ts';
+test('Each customer has a distinct voice and responds to service quality',()=>{
+  assert.equal(new Set(Object.values(customers).map(c=>c.request)).size,12);
+  assert.equal(feedback('Amin',220,false,100).stars,5);
+  assert.equal(feedback('Farah',220,false,100).stars,4);
+  assert.equal(feedback('Hadi',220,true,100).stars,4.5);
+  assert.equal(feedback('Suri',220,true,100).stars,5);
+  const s=new Simulation(net);
+  s.choose(s.jobs[1].id);
+  s.cleanJob=false;
+  for(let i=0;i<2;i++){s.p=data.nodes[s.target!];assert.ok(s.interact())}
+  assert.equal(s.stats.rating,4);
+  assert.equal(s.stats.career.perfect,0);
+  assert.ok(s.events.at(-1)?.includes(customers.Farah.impact));
+});

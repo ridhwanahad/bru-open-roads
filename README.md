@@ -1,5 +1,5 @@
 # BRU: Open Roads
-**Early access 0.2.0 | Bandar Seri Begawan**
+**Early access 0.3.0 | Bandar Seri Begawan**
 
 An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. No paid backend, external API calls at runtime, or real-money purchases.
 
@@ -37,14 +37,7 @@ Intended repo: https://github.com/ridhwanahad/bru-open-roads
 Intended site: https://ridhwanahad.github.io/bru-open-roads/
 Do not claim these URLs are live until verified.
 
-Create the new **public** repo without overwriting any existing repository. With Git and GitHub CLI authenticated:
-```sh
-git init -b main
-git add .
-git commit -m "Release BRU Open Roads v0.2.0"
-gh repo create ridhwanahad/bru-open-roads --public --source=. --remote=origin --push
-```
-Settings → Pages → Build and deployment → **GitHub Actions**. Run the included workflow from Actions if it did not start automatically. After the deployment succeeds, verify the actual URL. For versioned releases, tag `v0.2.0` and publish a release once the site is confirmed. No secrets are needed in this project.
+The Pages Actions workflow runs on pushes to main, including merges. It installs dependencies, checks types, tests and builds before publishing dist.
 
 See [ROADMAP.md](ROADMAP.md), [CREDITS.md](CREDITS.md) and [LICENSE](LICENSE).
 
@@ -56,3 +49,26 @@ Touch and drag the left joystick horizontally for proportional steering. Drag th
 
 ### Handling patch (v0.2.2)
 Correct screen-relative steering for both keyboard and touch, camera aligned behind the car from the moment driving begins, filtered steering with reduced high-speed sensitivity, smooth throttle/brake/reverse transitions, corrected left-hand traffic offset and outgoing-road recovery. The introductory landmark view is a separate title-only camera.
+
+### v0.3.0 · driver career
+On first drive follow the objective prompts or select Skip. Open Telefon → Career for personal records, badges and Replay Tutorial. Accept any job to go straight to mission guidance. GPS assistance is optional. Stop by the green marker and press E or tap the action button at each end. Delivery pays BND and XP. Guests have access to all gameplay.
+
+Rookie starts at 0 XP, Bronze 150, Silver 500, Gold 1200, Platinum 2500, Diamond 5000 and Elite 10000. Previous jobs count for 100 XP each. New records and bonus tracking begin with this version. Existing drivers with completed jobs can replay the tutorial from Career.
+
+See [online proposal](ONLINE.md) for the approval-dependent account, cloud save and ranking design. No online services are active.
+
+[Gameplay screenshots, test results and limitations](docs/v0.3/README.md)
+
+### Navigation
+Tap the minimap or press M to pause and view the district. Escape or ✕ closes the map. Both views are north-up. Gold marks your car, mint marks the job route and destination, and an edge dot points toward a destination outside the minimap. The distance follows the current graph route, including the connection to its first node. River centerlines use the same approximate widths as the driving scene.
+
+[Driving view](docs/v0.3/navigation.png) · [Mobile overview](docs/v0.3/atlas.png)
+
+Run `node tests/map.cjs` against the production preview on port 4174 to exercise keyboard and touch map controls during a Waterfront delivery.
+
+### First drive and customers
+First-time guests see [Welcome to Bandar](docs/v0.3/welcome.png) before driving. Choose Start guided drive or Skip tutorial. Returning players can use Welcome guide on the title screen or Telefon → Career → Replay Tutorial in game.
+
+[Job offers](docs/v0.3/customers.png) show each resident’s personality and request. Patient customers allow more time. Fussy, careful and nervous customers lower their rating after a collision. All services keep their quoted BND fare. Ratings affect five-star XP and records.
+
+For a standalone guest copy, build and run `python3 scripts/make-offline.py /tmp/BRU.html`. Open the HTML in a WebGL2 browser. Local file saves are browser-dependent and separate from the hosted game. Test with `TEST_URL=file:///tmp/BRU.html node tests/welcome.cjs`.
