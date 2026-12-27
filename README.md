@@ -56,3 +56,5 @@ On first drive follow the objective prompts or select Skip. Open Telefon → Car
 Rookie starts at 0 XP, Bronze 150, Silver 500, Gold 1200, Platinum 2500, Diamond 5000 and Elite 10000. Previous jobs count for 100 XP each. New records and bonus tracking begin with this version. Existing drivers with completed jobs can replay the tutorial from Career.
 
 See [online proposal](ONLINE.md) for the approval-dependent account, cloud save and ranking design. No online services are active.
+
+[Gameplay screenshots, test results and limitations](docs/v0.3/README.md)

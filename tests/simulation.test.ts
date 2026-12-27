@@ -53,3 +53,19 @@ test('A clipped front corner blocks the car and removes clean bonus',()=>{
   s.p=data.nodes[s.target!];s.interact();s.interact();
   assert.equal(s.stats.career.xp,150);
 });
+test('Repeated mission payouts reach all seven tiers without duplicate credit',()=>{
+  const s=new Simulation(net),seen=new Set([tierIndex(s.stats.career.xp)]);
+  for(let i=0;i<70;i++){
+    assert.ok(s.choose(s.jobs[i%4].id));
+    for(let stop=0;stop<2;stop++){
+      s.p=[...data.nodes[s.target!]];
+      assert.ok(s.interact());
+    }
+    const xp=s.stats.career.xp;
+    assert.equal(s.interact(),false);
+    assert.equal(s.stats.career.xp,xp);
+    seen.add(tierIndex(xp));
+  }
+  assert.equal(s.stats.completed,70);
+  assert.deepEqual([...seen],[0,1,2,3,4,5,6]);
+});
