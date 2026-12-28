@@ -239,3 +239,7 @@ body:has(#roadside[open]) #hud>:not(#credit){visibility:hidden}
 #countOption{display:block;text-align:left;max-width:330px;background:#16363c;padding:10px;border-radius:10px;margin:10px auto;font-size:13px}
 #countOption small{display:block;margin-top:4px;line-height:1.35}
 #countSession{accent-color:var(--mint);width:18px;height:18px;vertical-align:middle}
+#cloud #recoveryCode{display:block;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;background:#071f24;color:#ffdf83;letter-spacing:.06em;line-height:1.65;font-size:17px;padding:12px;border-radius:10px}
+#cloud #driverCode{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:#0c232b;color:white;border:1px solid #60968d}
+#cloud #driverCode::placeholder{color:#c8deda}
+#cloud #copyCode{color:#dcf4ee}

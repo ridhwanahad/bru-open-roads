@@ -1,26 +1,30 @@
 # Driver accounts and cloud saves
 
-The Pages build offers an opt-in session count. Account features remain disabled. Ordinary local builds are offline by default. Guest play, achievements, daily bonuses and Continue Driving work without an account. The same browser and site origin are required to find a local career. Clearing site data removes both local copies. Closing a private window can do the same.
+## Free driver accounts on Pages
 
-## Dedicated Supabase setup
+Guest play remains free. Local builds are offline by default. Guest saves use the browser and origin where you played. Clearing site data, closing a private window or changing devices can leave a local career unavailable.
 
-The Pages build targets the dedicated BRU Open Roads Free project in Singapore. Do not share another application's project, credentials, database, storage or SMTP configuration. Only the public API URL and browser publishable key belong in `.env.pages`. The database grants and row-level security protect private data.
+Open **Back up or restore a career** at launch or **Telefon → Career** while parked. Select **Create free driver account** and store the private recovery code in a password manager. Confirm you saved the code to upload the first checkpoint, including your company name, BND, fleet, XP and journey. Use a fictional company name. Do not share the code or put it in a screenshot. Anyone with it can read, change or delete the cloud career. There is no email reset. If the code is lost but a local save survives, you can register a new driver with that save. Ranking history will stay with the original account.
 
-1. For an empty BRU installation only, apply [the migration](supabase/migrations/202612270001_bru.sql) once to the empty project. Keep the private schema outside the exposed schema list. The authenticated public.bru_driver RPC is the only client entry point for career data. Never use the disposable CI setup in tests/database.sql against a hosted project.
-2. Enable email OTP with signups and email confirmation enabled. Set the Magic Link and Confirm Signup email templates to show **{{ .Token }}** instead of links. Use a short code lifetime, resend limits and Auth rate limits. Disable anonymous sign-ins. Keep redirects limited to the intended game origin. Test real delivery using approved addresses. Supabase's default mail sender is restricted and may only deliver to team members. An independently configured SMTP sender is needed before opening registration to everyone. Check current free allowances. Never assume unlimited email delivery.
-3. Use a dedicated trusted web origin for public sign-in. GitHub Pages project paths under a shared user domain share browser storage and the same origin. Keep untrusted scripts and other projects outside the sign-in origin. Keep cloud disabled on a shared host until the origin review is complete. Moving origins does not move browser data. Back up or explicitly transfer existing careers before moving players.
-4. After the security and email checks, enable VITE_BRU_ACCOUNTS only on the trusted origin. Never put a database password, service-role key, secret key or personal token in the build. Rebuild after changing configuration. Revoke authenticated execute privileges on the RPC to disable server access.
-5. Test with two unrelated accounts, independent devices, stale saves, expired codes and a real ranked drive before public rollout. Check free-tier quotas and configure independent backup and deletion procedures. No live email or project provisioning happens in CI.
+After a refresh or on a different device, sign in with your code. On a returning account, check the two summaries. **Continue cloud career** replaces the current device copy after confirmation. **Back up this device** uploads the local career. Neither copy is replaced automatically at sign-in. The previous device keeps its local progress but its cloud session ends. Sign out before sharing a device. Local progress remains available to the next person. **Erase cloud game data** removes the code account, backup and ranked records permanently, leaving the local save.
 
-## Player choices and privacy
+While signed in and syncing, backups run after completed jobs and about every minute during active play. Wait for a successful backup before changing devices. Closing a tab can interrupt an upload. Offline or conflicting writes pause sync. Local checkpoints continue. A cloud request is limited to 256 KiB including metadata. Very long histories can eventually reach that limit.
 
-Open **Telefon → Career**. Email codes handle both registration and recovery. The client keeps the address during verification and the access token during play in memory only. A reload requires verification again for cloud sync. Sign out on a shared device. The current career remains playable in the browser. Erase cloud game data removes the driver ID, cloud save and ranked records. It does not delete the Supabase Auth login. For full deletion, an administrator must verify the request and delete the Auth user. Foreign keys cascade to game data.
+## Backend and limits
 
-Verification of a new account backs up the device save. Returning drivers compare completed jobs, BND and XP before selecting the device or cloud copy. Accepting a copy replaces the other one. Automatic backups run about once a minute during play after that choice. Use Back up this device before changing devices. The server rejects stale revisions. A conflict or failed upload pauses automatic sync. Local autosaves continue. Cloud payloads are limited to 256 KiB including metadata. Local transaction histories can eventually exceed this size.
+Pages uses the dedicated BRU Open Roads Supabase Free project in Singapore. Only the public API URL and browser publishable key belong in `.env.pages`. Never share another app’s project, storage, credentials or mail service. For a new, empty installation apply the [driver](supabase/migrations/202612270001_bru.sql), [presence](supabase/migrations/202612280001_presence.sql) and [code account](supabase/migrations/20261228105737_driver_codes.sql) migrations once in order. Check existing migration names before applying changes. The hosted migration timestamps can differ. Keep `bru_private` outside exposed schemas. Never run tests/database.sql on a hosted project.
+
+Code accounts use random server-generated secrets with 122 random bits. The database stores SHA-256 digests of the recovery code and the current 12-hour session. Signing in replaces the session. Recovery codes and sessions go in HTTPS request bodies only when needed. The game never saves them to browser storage. A system password manager or clipboard is outside the game. The public RPC has no owner parameter. Private functions check the session before accessing that driver's data. A rolling cap of 120 existing new code accounts per hour limits registrations across the project. Monitor storage, requests and egress on the Free plan. A signup flood can temporarily prevent new registrations. An interrupted signup can leave an empty account. No automatic paid upgrade is configured.
+
+GitHub Pages projects under the same user domain share a browser origin. Trust only projects you control on that host. No external scripts are required. Account controls are disabled in frames. Use a dedicated origin before allowing other people to publish scripts on that host. Changing origins does not move local saves. To disable code accounts set **VITE_BRU_ACCOUNTS** to **off** and rebuild. To stop the endpoint immediately revoke execute on public.bru_code_driver(text,text,jsonb) from anon.
+
+## Optional email mode
+
+Email mode is separate from code accounts. The Pages build does not collect email or send messages. Only enable **VITE_BRU_ACCOUNTS=email** on a trusted dedicated origin with a verified sender, working OTP templates using `{{ .Token }}`, resend limits and tested recovery. The default Supabase mail service is restricted to project team members. Email login uses Supabase Auth, with the address and access token in memory only. Deleting game data in email mode does not delete the Auth login.
 
 ## Rankings
 
-Joining is separate from signing in. The board shows pseudonymous driver IDs and a maximum of 50 entries for all time or the current UTC month. Leaving the board hides existing results. A ranked ride is a server-issued Bandar to Waterfront challenge. Pick up at the mosque stop, follow GPS through three mapped checkpoints and deliver within 30 minutes. Each completed ticket earns 100 ranking points. Only authenticated server records count. Guest XP, imported saves, daily bonuses and client-supplied scores cannot add points.
+Joining is separate from signing in. The board shows pseudonymous driver IDs and a maximum of 50 entries for all time or the current UTC month. Leaving the board hides existing results. A ranked ride is a server-issued Bandar to Waterfront challenge. Pick up at the mosque stop, follow GPS through three mapped checkpoints and deliver within 30 minutes. Each completed ticket earns 100 ranking points. Only completed server tickets from signed-in drivers count. Guest XP, imported saves, daily bonuses and client-supplied scores cannot add points.
 
 The database checks ownership, one outstanding ticket, issue rate, sequence, elapsed time and marker radius. It serialises each driver's submissions and prevents duplicate payouts. Positions are still reported by the browser. This is limited verification suitable for a casual board, with no continuous server simulation or bot detection. A refresh, missed checkpoint or connectivity loss can end the ranked attempt. The ordinary local job and BND fare still work.
 
@@ -28,8 +32,8 @@ The database checks ownership, one outstanding ticket, issue rate, sequence, ela
 
 Use the dedicated BRU project only. Each visit starts opted out. The checkbox works during guest play without signing in.
 
-1. Check that the BRU driver migration above is already installed in the intended project. Apply [the presence migration](supabase/migrations/202612280001_presence.sql) once. Keep `bru_private` outside API-exposed schemas. Never run tests/database.sql on a hosted project.
-2. GitHub Pages runs `npm run build -- --mode pages` with the public settings from `.env.pages`. VITE_BRU_PRESENCE is on and VITE_BRU_ACCOUNTS is off. Keep accounts disabled until the sign-in and origin checks pass.
+1. Confirm the presence migration is installed in the dedicated project.
+2. GitHub Pages runs `npm run build -- --mode pages` with the public settings from `.env.pages`. VITE_BRU_PRESENCE is on and VITE_BRU_ACCOUNTS is codes. Both features are opt-in.
 3. For a smoke test, opt in on the title screen, play for a minute, then run this query as the project owner in Supabase SQL Editor.
 
 ```sql
@@ -45,3 +49,5 @@ The owner sees an estimate of consenting sessions active in the past 90 seconds.
 ## Verification
 
 The PR workflow tests the production guest bundle with Chromium, a Pages build with intercepted session reports and a separate test-only build with intercepted Auth and RPC calls. The database suite runs the actual migration and security checks against a disposable PostgreSQL 16 instance with a minimal Auth schema. These checks cannot verify deployed Supabase settings, delivery, quota, cross-device latency or physical mobile performance.
+
+The Pages browser suite also tests recovery in a second isolated Chromium context, previous-session rejection, both ranking views, credential storage and erasure. CI intercepts calls. Outside CI, running `BRU_LIVE_SMOKE=1 node tests/driver-codes.cjs` against a local Pages build on port 4174 creates and erases one test account on BRU. It submits no scores.

@@ -31,7 +31,7 @@ const live=!process.env.CI&&process.env.BRU_LIVE_SMOKE==='1';
     });
     const ready=()=>page.waitForFunction(()=>window.bruDiagnostics?.worldReady);
     await page.goto(local);await ready();
-    assert.ok(await page.isHidden('#accountLink'));
+    assert.ok(await page.isVisible('#accountLink'));
     assert.ok(await page.isVisible('#countSession'));
     assert.equal(await page.isChecked('#countSession'),false);
     await page.tap('#freeDrive');

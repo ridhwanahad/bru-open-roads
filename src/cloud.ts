@@ -3,11 +3,13 @@ import {distance,type Point} from './world.ts';
 import {restore,valid,type Snapshot} from './save.ts';
 
 // Publishable keys identify the dedicated project. Authorization is enforced
-// by the authenticated RPC. Neither OTP nor session data enters a checkpoint.
+// by the RPC. Recovery codes and sessions stay out of checkpoints.
 const url:string=import.meta.env.VITE_BRU_SUPABASE_URL||'';
 const key:string=import.meta.env.VITE_BRU_PUBLISHABLE_KEY||'';
 const configured=/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)&&key.startsWith('sb_publishable_');
-export const enabled=configured&&import.meta.env.VITE_BRU_ACCOUNTS!=='off';
+const codes=import.meta.env.VITE_BRU_ACCOUNTS==='codes';
+export const enabled=configured&&window.top===window.self&&(codes||import.meta.env.VITE_BRU_ACCOUNTS==='email');
+class SignInError extends Error {}
 export const countEnabled=configured&&import.meta.env.VITE_BRU_PRESENCE==='on';
 
 export async function ping(slot:number){
@@ -38,6 +40,8 @@ export function usable(s:Snapshot,sim:Simulation){
 
 export class Cloud {
   private token='';
+  private recovery='';
+  private session='';
   private address='';
   private account:Account|null=null;
   private syncing=false;
@@ -62,11 +66,21 @@ export class Cloud {
     }
     return response.status===204?null:response.json();
   }
+  private async codeRequest(action:string,credential:string,payload:unknown={}){
+    const r=await this.request('/rest/v1/rpc/bru_code_driver',{action,credential,payload});
+    if(r.limited)throw new SignInError('Registration is busy. Try again in an hour. Guest play is available.');
+    if(r.expired){
+      if(credential===this.session)this.clear();
+      throw new SignInError(action==='login'?'Check your private recovery code.':'Session ended. Use your recovery code to sign in again.');
+    }
+    return r;
+  }
   private rpc(action:string,payload:unknown={}){
+    if(codes)return this.codeRequest(action,this.session,payload);
     return this.request('/rest/v1/rpc/bru_driver',{action,payload});
   }
   private clear(){
-    this.board=null;this.token='';this.address='';this.account=null;this.run=undefined;this.syncing=false;
+    this.board=null;this.session='';this.recovery='';this.token='';this.address='';this.account=null;this.run=undefined;this.syncing=false;
   }
   private async read(){
     this.syncing=false;
@@ -77,6 +91,8 @@ export class Cloud {
   private async upload(){
     const a=this.account!;
     const save=this.local();
+    // Keep a malformed or unrecoverable journey from replacing a good backup.
+    if(!usable(save,this.sim))throw new SignInError('Move back onto a road, then try backing up again.');
     const r=await this.rpc('write',{revision:a.revision,save});
     if(r.conflict){
       await this.read();this.note='Another device saved. Compare both copies before choosing.';
@@ -89,14 +105,14 @@ export class Cloud {
     if(this.busy)return;
     this.busy=true;this.note='Connecting…';this.draw();
     try{await task()}
-    catch{
+    catch(error){
       this.syncing=false;
-      this.note='Could not connect or verify. Check your code or connection. Local progress is safe.';
+      this.note=error instanceof SignInError?error.message:'Could not connect or verify. Check your code or connection. Local progress is safe.';
       this.toast('Cloud paused · check Career');
     }finally{this.busy=false;this.draw()}
   }
-  backup(){
-    if(this.account&&this.syncing&&!this.busy&&Date.now()-this.lastWrite>60000)
+  backup(completed=false){
+    if(this.account&&this.syncing&&!this.busy&&(completed||Date.now()-this.lastWrite>60000))
       void this.perform(()=>this.upload());
   }
   private async issue(){
@@ -151,6 +167,51 @@ export class Cloud {
     if(!enabled){line('Local career · cloud registration is not active yet.');return}
     if(this.note)line(this.note).setAttribute('role','status');
     if(this.busy)return;
+    if(!a&&codes){
+      if(this.recovery){
+        line('Save this private code','h3');
+        line('Anyone with this code can access or delete your career. Keep it in a password manager. We cannot recover a lost code.');
+        const code=line(this.recovery.match(/.{4}/g)!.join('-'),'code');
+        code.id='recoveryCode';
+        const copy=document.createElement('button');
+        copy.id='copyCode';copy.type='button';copy.textContent='Copy private code';
+        copy.onclick=async()=>{
+          try{await navigator.clipboard.writeText(code.textContent!);copy.textContent='Copied · keep it safe'}
+          catch{copy.textContent='Select the code above to copy'}
+        };
+        root.append(copy);
+        button('I saved my code · back up now','confirmCode',async()=>{
+          await this.read();
+          this.recovery='';
+          if(!this.account!.revision)await this.upload();
+          else this.note='Choose which career to continue.';
+        },true);
+        button('Cancel registration','cancelCode',async()=>{
+          await this.rpc('erase');this.clear();this.note='Cancelled · local career kept';
+        });
+        return;
+      }
+      line('Free and optional. Back up your money, cars, XP, journey and company name. A private recovery code lets you continue on another device.');
+      button('Create free driver account','register',async()=>{
+        const r=await this.codeRequest('register','');
+        this.session=r.session;this.recovery=r.code;this.note='';
+      },true);
+      line('Already registered?','h3');
+      line('Sign in after a refresh or device change. This ends cloud sync on your other device.');
+      const field=document.createElement('input');
+      field.type='password';field.id='driverCode';field.placeholder='Private recovery code';
+      field.setAttribute('aria-label',field.placeholder);field.autocomplete='off';
+      field.maxLength=64;field.spellcheck=false;root.append(field);
+      button('Sign in with code','connect',async()=>{
+        const value=field.value.replace(/[-\s]/g,'').toLowerCase();field.value='';
+        if(!/^[a-f0-9]{32}$/.test(value)){this.note='Enter all 32 characters of your code.';return}
+        const r=await this.codeRequest('login',value);
+        this.session=r.session;
+        try{await this.read()}catch(e){this.clear();throw e}
+        this.note=this.account!.revision?'Compare both copies before choosing.':'Back up this device to start automatic saves.';
+      });
+      return;
+    }
     if(!a){
       line('Optional · use an email code to register or recover your driver. Your first backup includes this career and company name. Sign in again after a refresh.');
       const code=!!this.address;
@@ -175,6 +236,7 @@ export class Cloud {
       if(code)button('Use another address','changeAddress',async()=>{this.address='';this.note=''});
       return;
     }
+    line(this.syncing?'Auto-save on · after jobs and every minute':'Auto-save paused · choose a copy to sync');
     line('Device · '+summary(this.local()));
     line(a.save?'Cloud · '+summary(a.save)+' · '+new Date(a.updated!).toLocaleString():'No cloud save');
     button('Back up this device','upload',async()=>{
@@ -207,11 +269,11 @@ export class Cloud {
     }
     line('Signing out leaves this device’s progress available to anyone who uses it.');
     button('Sign out','logout',async()=>{
-      try{await this.request('/auth/v1/logout?scope=local',{})}
+      try{if(codes)await this.rpc('logout');else await this.request('/auth/v1/logout?scope=local',{})}
       finally{this.clear();this.note='Signed out'}
     });
     button('Erase cloud game data','erase',async()=>{
-      if(!confirm('Delete cloud progress, driver ID and all leaderboard records? Your email login and device save remain.')){this.note='No changes';return}
+      if(!confirm(codes?'Permanently erase this account, recovery code, cloud progress and ranking? The local career stays.':'Delete cloud progress, driver ID and all leaderboard records? Your email login and device save remain.')){this.note='No changes';return}
       await this.rpc('erase');this.clear();this.note='Cloud game data deleted';
     });
   }

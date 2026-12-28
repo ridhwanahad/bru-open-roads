@@ -129,7 +129,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  function doAction(){if(sim.interact()){
    cloud.visit(sim.active?'pickup':'drop');
    if(!sim.active){
-     finishGuide();
+     finishGuide();cloud.backup(true);
      if(enabled&&!cloud.connected&&sim.stats.completed===3)sim.events.push('Sayang progress kita ani! · Career → Back up my career');
    }assisted=false;update();persist();if(opened)panel()}}
  function setAssist(){

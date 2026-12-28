@@ -91,7 +91,7 @@ For a standalone guest copy, build and run `python3 scripts/make-offline.py /tmp
 - Continue restores the tutorial step, customer, fare, job timer, tips, impact status and GPS destination. Speed and assisted driving start off for safety. Tap GPS bantuan to resume assisted driving. Leave job abandons the unfinished fare after confirmation.
 - Finish three jobs per UTC day to collect BND 10 once. The local challenge uses the device clock. It never contributes to ranked points.
 - Older saves keep career progress. Before the first new checkpoint there is no previous location to recover. If the saved location or route references are invalid, the wallet and career can still load at the starting point.
-- Optional cloud registration is in **Telefon → Career** when [configured](ONLINE.md). The Pages build offers an optional session count, off until selected on each visit. Local builds are offline by default.
+- Use **Telefon → Career** to create a free driver account, save the private recovery code and enable automatic backups. Sign in with that code on another device to restore your career. Join ranked rides separately. [Read the recovery and privacy guide](ONLINE.md). The Pages build offers an optional session count, off until selected on each visit. Local builds are offline by default.
 
 ### v0.5.1 · Night driving
 
