@@ -18,7 +18,7 @@ Hand-authored mosque, Royal Regalia and clock landmark shapes; full river relati
 - Friday prayer, Ramadan and Hari Raya schedules; culturally sensitive events and accessibility.
 
 ## 0.5.0 — driver continuity
-Local checkpoints, journey restoration and daily bonuses. Optional email OTP, revisioned backups and timed leaderboard challenges require separate Supabase deployment and live verification.
+Local checkpoints, journey restoration and daily bonuses. The Pages build uses optional recovery codes, revisioned backups and timed leaderboard challenges. Email OTP remains a separate deployment option.
 
 ## Future — connected districts
 Expand geographic tiles with source-driven roads and terrain: Jerudong, Muara, Berakas/airport; Tutong town, Bukit Beruang, Telisai, Pantai Seri Kenangan, Tasek Merimbun; Belait (Seria, Kuala Belait, Sungai Liang, Billionth Barrel monument); Temburong (Bangar, SOAS Bridge and Ulu Temburong). Verify each map and performance before opening the next area.

@@ -10,6 +10,7 @@ insert into auth.users values
  ('00000000-0000-0000-0000-000000000002',now()),
  ('00000000-0000-0000-0000-000000000003',null);
 \ir ../supabase/migrations/202612270001_bru.sql
+\ir ../supabase/migrations/20261228105737_driver_codes.sql
 set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 do $$
@@ -122,4 +123,56 @@ begin
   assert (select estimated_visible_sessions from bru_private.live_sessions)=1;
   perform public.bru_ping(321);
   assert (select estimated_visible_sessions from bru_private.live_sessions)=2;
+end $$;
+
+-- Exercise the published credential boundary without a mail service.
+do $$
+begin
+  assert not has_function_privilege('anon','bru_private.game(uuid,text,jsonb)','execute');
+  assert not has_function_privilege('authenticated','bru_private.game(uuid,text,jsonb)','execute');
+  assert not has_function_privilege('authenticated','public.bru_code_driver(text,text,jsonb)','execute');
+  assert not has_table_privilege('anon','bru_private.drivers','select');
+end $$;
+set role anon;
+do $$
+declare
+  a jsonb:=public.bru_code_driver('register','','{}');
+  b jsonb:=public.bru_code_driver('register','','{}');
+  first_token text:=a->>'session';
+  token text;
+  ticket uuid;
+  s jsonb:='{"drive":{"version":1,"p":[0,0]},"cash":456,"completed":1,"career":{"xp":9000},"history":[]}';
+begin
+  assert length(a->>'code')=32 and a->>'code'<>b->>'code';
+  assert public.bru_code_driver('read',a->>'code','{}')->>'expired'='true';
+  assert public.bru_code_driver('login',first_token,'{}')->>'expired'='true';
+  assert public.bru_code_driver('write',first_token,jsonb_build_object('revision',0,'save',s))->>'revision'='1';
+  assert public.bru_code_driver('read',b->>'session','{}')->>'revision'='0';
+  token:=public.bru_code_driver('login',a->>'code','{}')->>'session';
+  assert public.bru_code_driver('read',first_token,'{}')->>'expired'='true';
+  assert public.bru_code_driver('read',token,'{}')->'save'=s;
+  assert public.bru_code_driver('write',token,'{"revision":0}')->>'conflict'='true';
+  perform public.bru_code_driver('visibility',token,'{"listed":true}');
+  assert public.bru_code_driver('global',token,'{}')='[]'::jsonb;
+  ticket:=(public.bru_code_driver('issue',token,'{}')->>'ticket')::uuid;
+  assert ticket is not null;
+  perform public.bru_code_driver('logout',token,'{}');
+  assert public.bru_code_driver('read',token,'{}')->>'expired'='true';
+  token:=public.bru_code_driver('login',a->>'code','{}')->>'session';
+  perform public.bru_code_driver('erase',token,'{}');
+  assert public.bru_code_driver('login',a->>'code','{}')->>'expired'='true';
+  perform set_config('test.expired',b->>'session',false);
+end $$;
+reset role;
+update bru_private.drivers set session_until=now()-interval '1 minute' where code_hash is not null;
+set role anon;
+do $$
+begin
+  assert public.bru_code_driver('read',current_setting('test.expired'),'{}')->>'expired'='true';
+end $$;
+reset role;
+delete from auth.users where id='00000000-0000-0000-0000-000000000001';
+do $$
+begin
+  assert not exists(select 1 from bru_private.drivers where owner='00000000-0000-0000-0000-000000000001');
 end $$;

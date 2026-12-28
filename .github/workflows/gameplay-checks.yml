@@ -38,6 +38,7 @@ jobs:
         env:
           VITE_BRU_SUPABASE_URL: https://abcdefghijklmnopqrst.supabase.co
           VITE_BRU_PRESENCE: "on"
+          VITE_BRU_ACCOUNTS: "email"
           VITE_BRU_PUBLISHABLE_KEY: sb_publishable_ci_intercept_only
       - if: matrix.suite == 'resume'
         run: |
@@ -55,7 +56,7 @@ jobs:
             controls) node tests/mobile-stick.cjs; node tests/welcome.cjs ;;
             delivery) node tests/playtest.cjs ;;
             cloud) node tests/cloud.cjs ;;
-            presence) node tests/guest-count.cjs ;;
+            presence) node tests/guest-count.cjs; node tests/driver-codes.cjs ;;
             roadside) node tests/roadside.cjs ;;
             pickups) node tests/pickups.cjs ;;
             bookings) node tests/bookings.cjs; BOOKING_LANDSCAPE=1 node tests/bookings.cjs ;;
