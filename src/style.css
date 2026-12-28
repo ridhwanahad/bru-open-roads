@@ -233,3 +233,6 @@ body:has(#roadside[open]) #hud>:not(#credit){visibility:hidden}
  #booking .portrait{width:28px;height:28px}
  #booking{min-height:94px}
 }
+.pickup-links{display:flex;gap:6px;margin-top:8px}
+.pickup-links button{flex:1;font-size:12px;padding:8px;color:var(--gold)}
+#mapZoom{padding:7px 10px;margin:5px 0 0;font-size:12px;color:var(--mint)}

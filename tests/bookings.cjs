@@ -55,7 +55,7 @@ const {mkdirSync}=require('node:fs');
     await snap('booking-offline');
     await p.reload();await ready();await tap('start');await tap('phone');
     assert.equal(await p.getAttribute('#availability','aria-checked'),'false');
-    assert.equal(await p.locator('[data-accept]').count(),4);
+    assert.equal(await p.locator('[data-accept]').count(),6);
     await tap('availability');await tap('close');
     await visible();await tap('takeBooking');
     const drive=await state();

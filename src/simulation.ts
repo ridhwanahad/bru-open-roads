@@ -3,7 +3,7 @@ import {advanceTraffic,createTraffic,overlapsCar,type TrafficCar} from './traffi
 import {lanePoints,routeFrom,turn} from './navigation.ts';
 import {customers,feedback,greetings,smallTalk,type Customer} from './customers.ts';
 import {career,reward} from './career.ts';
-import {distance,Network,type Point} from './world.ts';
+import {distance,Network,downtownStops,type Point} from './world.ts';
 export type Service='Ride'|'Food'|'Express'|'Logistics';
 export type Job={id:number,service:Service,person:Customer,from:number,to:number,pay:number,detail:string,bonus?:number};
 export type NPC={name:Customer,job:string,home:number,work:number,shop:number,mood:string,family:string,income:number,last:string,location:number,need:string};
@@ -108,7 +108,7 @@ export class Simulation {
     return true;
   }
   stats:Stats=structuredClone(defaults);p:Point;heading=0;speed=0;active:Job|null=null;phase:'pickup'|'drop'='pickup';jobs:Job[]=[];npcs:NPC[]=[];route:number[]=[];target:number|null=null;events:string[]=[];weather:'clear'|'rain'='clear';weatherClock=0;now=0;cleanJob=true;lastImpact=-100;lastJobTime=0;id=1;lastNpcHour=-1;ambientAt=0;offerAt=0;steerInput=0;
-  constructor(public net:Network){this.traffic=createTraffic(net);const s=net.data.stops[0];this.p=[...net.data.nodes[s.node]];const n=net.adj[s.node][0]?.to;if(n!==undefined){let p=net.data.nodes[n];this.heading=Math.atan2(p[0]-this.p[0],p[1]-this.p[1])}this.npcs=people.map((name,i)=>({name,job:['office','vendor','student','courier'][i%4],home:i%net.data.stops.length,work:(i+2)%net.data.stops.length,shop:(i+4)%net.data.stops.length,mood:'santai',family:people[(i+3)%people.length],income:30+i*5,last:'',location:i%net.data.stops.length,need:'ride'}));this.generate();}
+  constructor(public net:Network){this.traffic=createTraffic(net);const s=net.data.stops[0];this.p=[...net.data.nodes[s.node]];const n=net.adj[s.node][0]?.to;if(n!==undefined){let p=net.data.nodes[n];this.heading=Math.atan2(p[0]-this.p[0],p[1]-this.p[1])}this.npcs=people.map((name,i)=>({name,job:['office','vendor','student','courier'][i%4],home:i%downtownStops,work:(i+2)%downtownStops,shop:(i+4)%downtownStops,mood:'santai',family:people[(i+3)%people.length],income:30+i*5,last:'',location:i%downtownStops,need:'ride'}));this.generate();}
   bookings=new Bookings();
   private rotation=0;
   quote(job:Job){
@@ -125,24 +125,37 @@ export class Simulation {
     this.offerAt=this.now;
     this.jobs=services.map((service,i)=>{
       const person=this.npcs[(this.stats.completed+this.rotation+i)%this.npcs.length];
-      let from=person.location,to=(from+1+i)%stops.length;
-      if(from===to)to=(to+1)%stops.length;
+      let from=person.location,to=(from+1+i)%downtownStops;
+      if(from===to)to=(to+1)%downtownStops;
       if(!this.net.route(stops[from].node,stops[to].node).length){from=0;to=1}
       const job={id:this.id++,service,person:person.name,from,to,pay:0,
         detail:['Hantar penumpang','Nasi katok & teh tarik','Dokumen pejabat','Kotak bekalan'][i]};
       this.quote(job);
       return job;
     });
+    // Keep the four short local offers. Long pickups have their own fares
+    // and customers and are available alongside them, even when offline.
+    for(let from=downtownStops;from<stops.length;from++){
+      const i=from-downtownStops;
+      const person=this.npcs[(this.stats.completed+this.rotation+4+i)%this.npcs.length];
+      const job:Job={id:this.id++,service:'Ride',person:person.name,from,
+        to:(this.stats.completed+i+1)%downtownStops,pay:0,detail:stops[from].name};
+      this.quote(job);
+      this.jobs.push(job);
+    }
   }
   stopNode(i:number){return this.net.data.stops[i].node}
-  choose(id:number){if(this.stranded||this.active)return false;const j=this.jobs.find(j=>j.id===id);if(!j)return false;this.bookings.clear();this.destination=null;this.active=j;this.beeps=0;this.cleanJob=true;this.phase='pickup';this.lastJobTime=this.now;this.target=this.stopNode(j.from);this.refreshRoute();this.events.push(j.service==='Ride'?'Assalamualaikum, boleh ambil aku sini?':j.service==='Food'?'Sekajap ah, alum siap makanannya.':'Bah, barang sudah ready.');return true}
+  choose(id:number){if(this.stranded||this.active)return false;const j=this.jobs.find(j=>j.id===id);if(!j)return false;this.bookings.clear();this.destination=null;this.active=j;this.beeps=0;this.cleanJob=true;this.phase='pickup';this.lastJobTime=this.now;this.target=this.stopNode(j.from);this.refreshRoute();this.events.push(j.from===5?'Aku di luar terminal. Beg ku basar sikit ah!':
+    j.from===6?'Tunggu ku di Pasar Gadong. Ku bawa cucur panas!':j.service==='Ride'?'Assalamualaikum, boleh ambil aku sini?':j.service==='Food'?'Sekajap ah, alum siap makanannya.':'Bah, barang sudah ready.');return true}
   decline(id:number){if(this.bookings.pending?.id===id)this.bookings.clear();this.jobs=this.jobs.filter(j=>j.id!==id);if(!this.jobs.length)this.generate()}
   refreshRoute(){
     this.route=this.target===null?[]:routeFrom(this.net,this.p,this.target);
     this.lane=lanePoints(this.net,this.p,this.route);
   }
   interact(){if(this.stranded||!this.active||this.target===null||distance(this.p,this.net.data.nodes[this.target])>12||Math.abs(this.speed)>4)return false;const j=this.active;if(this.phase==='pickup'){this.phase='drop';this.chatAt=this.now+12;this.target=this.stopNode(j.to);this.refreshRoute();this.events.push(j.person+' · '+customers[j.person].request);return true}
-    const {stars,line}=feedback(j.person,this.now-this.lastJobTime,this.cleanJob,this.stats.condition);
+    // Allow for both the drive to the pickup and the long return to town.
+    const travelAllowance=j.from>=downtownStops?distance(this.net.data.nodes[this.stopNode(j.from)],this.net.data.nodes[this.stopNode(j.to)])*.32:0;
+    const {stars,line}=feedback(j.person,this.now-this.lastJobTime-travelAllowance,this.cleanJob,this.stats.condition);
     const tip=this.tipReady?3:0;
     this.stats.tips+=tip;
     this.stats.cash+=j.pay+tip;this.stats.rating=Math.round((this.stats.rating*this.stats.completed+stars)/(this.stats.completed+1)*10)/10;this.stats.completed++;
@@ -247,7 +260,8 @@ export class Simulation {
       const angle=turn(this.heading,want+bend*anticipate);
       this.steerInput=Math.max(-1,Math.min(1,-angle*1.4));
       this.heading+=angle*(1-Math.exp(-dt*8));
-      const cruise=this.weather==='rain'?8:10;
+      const highway=this.p[1]<-760&&r.w>=8;
+      const cruise=(highway?16:10)*(this.weather==='rain'?.8:1);
       let desired=Math.min(cruise,Math.sqrt(12*remaining),
         Math.abs(bend)>.5?4+.65*d:cruise,Math.abs(angle)>1.1?2:cruise);
       // Match slower traffic ahead. Let crossing traffic clear first.
@@ -286,7 +300,7 @@ export class Simulation {
     this.heading+=steeringYawDelta(this.steerInput*model.turn,this.speed,dt);
     const next:Point=[this.p[0]+Math.sin(this.heading)*this.speed*dt,this.p[1]+Math.cos(this.heading)*this.speed*dt];
     const nextRoad=this.net.nearestRoad(next);
-    if(Math.abs(next[0])>588||Math.abs(next[1])>738||this.hitsBuilding(next)||nextRoad.d>38){
+    if(!this.net.inBounds(next)||this.hitsBuilding(next)||nextRoad.d>38){
       this.cleanJob=false;
       if(Math.abs(this.speed)>2)this.damage(Math.ceil(Math.abs(this.speed)*.65));
       this.speed=Math.abs(this.speed)<3?0:this.speed*-.10;

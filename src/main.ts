@@ -98,6 +98,12 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    toggle.onclick=()=>{sim.bookings.setOnline(!sim.bookings.online);paint();persist()};
    paint();panel.prepend(toggle);
  }
+ function locationLabel(){
+   for(const stop of data.stops.slice(5)){
+     if(distance(sim.p,data.nodes[stop.node])<65)return stop.name;
+   }
+   return net.nearestRoad(sim.p).name||(sim.p[1]<-740||sim.p[0]<-590?'Brunei-Muara':'Bandar Seri Begawan');
+ }
  const lessons=['Maju · W / ↑ / right stick up','Steer · A or D / left stick','Undur · S / ↓ / right stick down','Brek · hold Space / BREK','Telefon · P / ▦ → Job → Terima'];
  function finishGuide(){
    sim.stats.guided=true;
@@ -146,7 +152,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  }
  $('host').innerHTML=portrait('Amin');
  if(resume){
-   const s=sim.stats,road=net.nearestRoad(sim.p).name||'Bandar Seri Begawan';
+   const s=sim.stats,road=locationLabel();
    $('driverSummary').textContent=tiers[tierIndex(s.career.xp)]+' · '+s.career.xp+' XP · BND '+s.cash.toFixed(2);
    $('parked').textContent=cars[s.car].name+' · '+road;
    $('tripSummary').textContent=sim.active
@@ -188,7 +194,20 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    $('replay').onclick=()=>{lesson=0;sim.stats.guided=false;tab='jobs';close();update();persist()};
  }else if(tab==='jobs'){
  if(!sim.active)sim.jobs.forEach(j=>sim.quote(j));
- p.innerHTML=sim.active?'<div class="job">'+portrait(sim.active.person)+'<span class="eyebrow">JOB AKTIF</span><h3>BRU '+sim.active.service+'</h3><p>'+sim.active.person+' · '+customers[sim.active.person].trait+'</p><p>'+safe(data.stops[sim.active.from].name)+' → '+safe(data.stops[sim.active.to].name)+'</p><p>'+tr('Memandu ke penanda hijau, berhenti, kemudian tekan E.','Drive to the green marker, stop, then press E.')+'</p><button class="primary" id="resume">'+tr('Sambung memandu','Resume driving')+'</button></div>':sim.jobs.map(j=>'<div class="job offer">'+portrait(j.person)+'<div class="head"><span>BRU '+j.service+'</span><span>BND '+j.pay.toFixed(2)+(j.bonus?' (+'+j.bonus+'%)':'')+'</span></div><h3>'+safe(j.person)+' · '+safe(j.detail)+'</h3><p class="voice">'+customers[j.person].trait+' · “'+safe(customers[j.person].request)+'”</p><p>'+safe(data.stops[j.from].name)+' → '+safe(data.stops[j.to].name)+'</p><div class="row"><button class="primary" data-accept="'+j.id+'">'+tr('Terima','Accept')+'</button><button data-decline="'+j.id+'">'+tr('Tolak','Decline')+'</button></div></div>').join('');if(!sim.stats.guided&&!sim.active)p.insertAdjacentHTML('afterbegin','<p>Tap Terima to accept a job. Use GPS to reach the green marker.</p>');
+ p.innerHTML=sim.active?'<div class="job">'+portrait(sim.active.person)+'<span class="eyebrow">JOB AKTIF</span><h3>BRU '+sim.active.service+'</h3><p>'+sim.active.person+' · '+customers[sim.active.person].trait+'</p><p>'+safe(data.stops[sim.active.from].name)+' → '+safe(data.stops[sim.active.to].name)+'</p><p>'+tr('Memandu ke penanda hijau, berhenti, kemudian tekan E.','Drive to the green marker, stop, then press E.')+'</p><button class="primary" id="resume">'+tr('Sambung memandu','Resume driving')+'</button></div>':sim.jobs.map(j=>'<div class="job offer" data-pickup="'+j.from+'">'+portrait(j.person)+'<div class="head"><span>BRU '+j.service+'</span><span>BND '+j.pay.toFixed(2)+(j.bonus?' (+'+j.bonus+'%)':'')+'</span></div><h3>'+safe(j.person)+' · '+safe(j.detail)+'</h3><p class="voice">'+customers[j.person].trait+' · “'+safe(customers[j.person].request)+'”</p><p>'+safe(data.stops[j.from].name)+' → '+safe(data.stops[j.to].name)+'</p><div class="row"><button class="primary" data-accept="'+j.id+'">'+tr('Terima','Accept')+'</button><button data-decline="'+j.id+'">'+tr('Tolak','Decline')+'</button></div></div>').join('');if(!sim.stats.guided&&!sim.active)p.insertAdjacentHTML('afterbegin','<p>Tap Terima to accept a job. Use GPS to reach the green marker.</p>');
+ if(!sim.active){
+   const regional=document.createElement('div');
+   regional.className='pickup-links';
+   for(const offer of p.querySelectorAll<HTMLElement>('[data-pickup]')){
+     const index=Number(offer.dataset.pickup);
+     if(index<5)continue;
+     const link=document.createElement('button');
+     link.textContent=index===5?'✈ Airport':'Pasar Gadong';
+     link.onclick=()=>offer.scrollIntoView({block:'center'});
+     regional.append(link);
+   }
+   if(regional.childElementCount)p.prepend(regional);
+ }
  availability(p);
  p.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(b=>b.onclick=()=>acceptJob(Number(b.dataset.accept)));p.querySelectorAll<HTMLButtonElement>('[data-decline]').forEach(b=>b.onclick=()=>{sim.decline(Number(b.dataset.decline));panel()});p.querySelector<HTMLButtonElement>('#resume')?.addEventListener('click',close)}
  else if(tab==='garage'){
@@ -232,13 +251,21 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
      assisted=false;persist();update();atlas.close();
    }
  };
+ let regional=false;
+ function drawAtlas(){
+   drawMap($<HTMLCanvasElement>('overview'),true,regional);
+   $('mapZoom').textContent=regional?tr('＋ Peta dekat','＋ Local view'):tr('− Semua laluan','− All routes');
+ }
+ $('mapZoom').onclick=()=>{regional=!regional;drawAtlas()};
  function showMap(){
    if(!running||opened)return;
    offers.pause();opened=true;resetInput();
-   drawMap($<HTMLCanvasElement>('overview'),true);
+   const outside=([x,z]:[number,number])=>Math.abs(x)>590||Math.abs(z)>740;
+   regional=outside(sim.p)||sim.route.some(i=>outside(data.nodes[i]));
+   drawAtlas();
    waypoint.hidden=!!sim.active;
    waypoint.value=sim.destination===null?'':String(sim.destination);
-   $('trip').textContent=sim.destination!==null?data.stops[sim.destination].name+' · '+routeMetres(sim)+' m':sim.active?data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name+' · '+routeMetres(sim)+' m':'Bandar Seri Begawan';
+   $('trip').textContent=sim.destination!==null?data.stops[sim.destination].name+' · '+routeMetres(sim)+' m':sim.active?data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name+' · '+routeMetres(sim)+' m':locationLabel();
    atlas.showModal();
  }
  $('expand').onclick=showMap;
@@ -304,7 +331,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    $('mapTurn').textContent=cue.textContent;
    $('mapTurn').hidden=false;
  }
- function update(){let h=Math.floor(sim.stats.time/60),m=Math.floor(sim.stats.time%60);$('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('weather').textContent=sim.weather==='rain'?tr('☂ HUJAN','☂ RAIN'):tr('☀ CERAH','☀ CLEAR');$('cash').textContent='$'+sim.stats.cash.toFixed(2);$('speed').textContent=String(Math.round(Math.abs(sim.speed)*3.6));$('gear-label').textContent=(sim.speed<-.25?'R · ':'')+'KM/J';$('fuel').style.width=sim.stats.fuel+'%';$('condition').style.width=sim.stats.condition+'%';$('fuelval').textContent=Math.round(sim.stats.fuel)+'%';$('condval').textContent=Math.round(sim.stats.condition)+'%';$('road').textContent=net.nearestRoad(sim.p).name||'Bandar Seri Begawan';$('assist').classList.toggle('on',assisted);$('assist').textContent='GPS bantuan: '+(assisted?'ON':'OFF');$('phone').innerHTML='▦ <span>'+tr('Telefon','Phone')+'</span>';if(sim.active&&sim.target!==null){const d=distance(sim.p,data.nodes[sim.target]);$('label').textContent='BRU '+sim.active.service.toUpperCase()+' · BND '+sim.active.pay+cloud.badge;$('mission').textContent=(sim.phase==='pickup'?tr('Ambil · ','Pick up · ','Ambil · '):tr('Hantar · ','Drop off · '))+data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name;$('hint').textContent=tr('Penanda GPS','GPS marker')+' · '+(sim.route.length?routeMetres(sim):Math.round(d/data.metadata.scale))+' m';$('action').hidden=d>12||Math.abs(sim.speed)>4;$('action').textContent=sim.phase==='pickup'?tr('Ambil [E]','Pick up [E]'):tr('Hantar [E]','Drop off [E]')}else{$('label').textContent='FREE ROAM · BSB';$('mission').textContent=tr('Selamat datang ke Bandar!','Welcome to Bandar!');$('hint').textContent=(sim.bookings.online?tr('Online · Menunggu tempahan','Online · Waiting for bookings'):tr('Offline · Telefon → Job','Offline · Phone → Jobs'));$('action').hidden=true}guide();
+ function update(){let h=Math.floor(sim.stats.time/60),m=Math.floor(sim.stats.time%60);$('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('weather').textContent=sim.weather==='rain'?tr('☂ HUJAN','☂ RAIN'):tr('☀ CERAH','☀ CLEAR');$('cash').textContent='$'+sim.stats.cash.toFixed(2);$('speed').textContent=String(Math.round(Math.abs(sim.speed)*3.6));$('gear-label').textContent=(sim.speed<-.25?'R · ':'')+'KM/J';$('fuel').style.width=sim.stats.fuel+'%';$('condition').style.width=sim.stats.condition+'%';$('fuelval').textContent=Math.round(sim.stats.fuel)+'%';$('condval').textContent=Math.round(sim.stats.condition)+'%';$('road').textContent=locationLabel();$('assist').classList.toggle('on',assisted);$('assist').textContent='GPS bantuan: '+(assisted?'ON':'OFF');$('phone').innerHTML='▦ <span>'+tr('Telefon','Phone')+'</span>';if(sim.active&&sim.target!==null){const d=distance(sim.p,data.nodes[sim.target]);$('label').textContent='BRU '+sim.active.service.toUpperCase()+' · BND '+sim.active.pay+cloud.badge;$('mission').textContent=(sim.phase==='pickup'?tr('Ambil · ','Pick up · ','Ambil · '):tr('Hantar · ','Drop off · '))+data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name;$('hint').textContent=tr('Penanda GPS','GPS marker')+' · '+(sim.route.length?routeMetres(sim):Math.round(d/data.metadata.scale))+' m';$('action').hidden=d>12||Math.abs(sim.speed)>4;$('action').textContent=sim.phase==='pickup'?tr('Ambil [E]','Pick up [E]'):tr('Hantar [E]','Drop off [E]')}else{$('label').textContent='FREE ROAM · BSB';$('mission').textContent=tr('Selamat datang ke Bandar!','Welcome to Bandar!');$('hint').textContent=(sim.bookings.online?tr('Online · Menunggu tempahan','Online · Waiting for bookings'):tr('Offline · Telefon → Job','Offline · Phone → Jobs'));$('action').hidden=true}guide();
    $('horn').classList.toggle('bonus',!!sim.atPickup&&!sim.tipReady);
    if(sim.active&&sim.atPickup){
      const total=greetings[sim.active.person][0];

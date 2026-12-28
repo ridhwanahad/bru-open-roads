@@ -41,7 +41,7 @@ export function restore(sim:Simulation,s:Stored){
   sim.stats=migrate(s);sim.generate();
   const d=s.drive;
   if(!d||d.version!==1||!Array.isArray(d.p)||d.p.length!==2||
-     !bounded(Math.abs(d.p[0]),588)||!bounded(Math.abs(d.p[1]),738)||
+     !sim.net.inBounds(d.p)||
      !d.p.every(Number.isFinite)||!Number.isFinite(d.heading))return null;
   const road=sim.net.nearestRoad(d.p);
   const water=sim.net.inOpenWater(d.p,road);

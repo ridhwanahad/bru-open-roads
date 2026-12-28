@@ -32,6 +32,7 @@ export class Bookings {
   remaining=0;
   private delay=8;
   private cursor=0;
+  private rideCursor=0;
 
   clear(){
     this.pending=null;
@@ -57,7 +58,8 @@ export class Bookings {
     if(this.delay>0||sim.offRoadTime>0)return;
     for(let i=0;i<services.length;i++){
       const service=services[this.cursor++%services.length];
-      const job=sim.jobs.find(j=>j.service===service);
+      const choices=sim.jobs.filter(j=>j.service===service);
+      const job=service==='Ride'?choices[this.rideCursor++%choices.length]:choices[0];
       if(!job)continue;
       sim.quote(job);
       this.pending=job;
