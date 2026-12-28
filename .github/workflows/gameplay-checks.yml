@@ -33,6 +33,7 @@ jobs:
         run: npm run build
         env:
           VITE_BRU_SUPABASE_URL: https://abcdefghijklmnopqrst.supabase.co
+          VITE_BRU_PRESENCE: "on"
           VITE_BRU_PUBLISHABLE_KEY: sb_publishable_ci_intercept_only
       - if: matrix.suite == 'resume'
         run: |

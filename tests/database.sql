@@ -80,3 +80,35 @@ begin
     assert false;
   exception when raise_exception then null; end;
 end $$;
+
+reset role;
+\ir ../supabase/migrations/202612280001_presence.sql
+do $$
+begin
+  assert not has_schema_privilege('anon','bru_private','usage');
+  assert not has_table_privilege('anon','bru_private.presence','select');
+  assert not has_table_privilege('anon','bru_private.presence','insert');
+  assert not has_table_privilege('authenticated','bru_private.live_sessions','select');
+  assert not has_table_privilege('anon','bru_private.live_sessions','select');
+end $$;
+set role anon;
+do $$
+begin
+  perform public.bru_ping(321);
+  perform public.bru_ping(321);
+  perform public.bru_ping(65535);
+  begin
+    perform public.bru_ping(65536);
+    assert false;
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+reset role;
+update bru_private.presence set seen_at=now()-interval '91 seconds' where slot=321;
+do $$
+begin
+  assert (select count(*) from bru_private.presence)=2;
+  assert (select estimated_visible_sessions from bru_private.live_sessions)=1;
+  perform public.bru_ping(321);
+  assert (select estimated_visible_sessions from bru_private.live_sessions)=2;
+end $$;

@@ -6,7 +6,21 @@ import {restore,valid,type Snapshot} from './save.ts';
 // by the authenticated RPC. Neither OTP nor session data enters a checkpoint.
 const url:string=import.meta.env.VITE_BRU_SUPABASE_URL||'';
 const key:string=import.meta.env.VITE_BRU_PUBLISHABLE_KEY||'';
-export const enabled=/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)&&key.startsWith('sb_publishable_');
+const configured=/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)&&key.startsWith('sb_publishable_');
+export const enabled=configured&&import.meta.env.VITE_BRU_ACCOUNTS!=='off';
+export const countEnabled=configured&&import.meta.env.VITE_BRU_PRESENCE==='on';
+
+export async function ping(slot:number){
+  if(!countEnabled)return;
+  // Use the public key only. Never attach the signed-in player's access token.
+  const result=await fetch(url+'/rest/v1/rpc/bru_ping',{
+    method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
+    redirect:'error',signal:AbortSignal.timeout(8000),
+    headers:{'Content-Type':'application/json',apikey:key},
+    body:JSON.stringify({slot_id:slot})
+  });
+  if(!result.ok)throw Error('Presence unavailable');
+}
 type Account={id:string,listed:boolean,revision:number,updated:string|null,save:Snapshot|null};
 type Entry={id:string,points:number};
 const markers:Point[]=[[122.88,101.96],[187,153.6],[261.65,254.23]];
