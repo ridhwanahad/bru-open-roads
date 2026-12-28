@@ -1,3 +1,4 @@
+import {nextTurn} from './navigation.ts';
 import {nightLevel} from './lighting.ts';
 import {portrait} from './residents.ts';
 import {customers,greetings,type Customer} from './customers.ts';
@@ -57,7 +58,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    Object.assign(sim,next);({lesson,lang,muted}=prefs);
    assisted=false;close();persist();view.beginDrive();update();toast('Cloud career restored');
  },job=>{
-   sim.jobs.unshift(job);sim.choose(job.id);close();persist();update();
+   sim.jobs.unshift(job);sim.choose(job.id);assisted=false;close();persist();update();
  },toast);
  function persist(){
    if(!running)return;
@@ -93,7 +94,14 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
      finishGuide();
      if(enabled&&!cloud.connected&&sim.stats.completed===3)sim.events.push('Sayang progress kita ani! · Career → Back up my career');
    }assisted=false;update();persist();if(opened)panel()}}
- function setAssist(){if(!sim.active){toast(tr('Pilih job dulu ah.','Choose a job first.','Pilih tugasan dahulu.'));return}assisted=!assisted;update()}
+ function setAssist(){
+   if(sim.stranded)return;
+   if(!assisted&&sim.target!==null){
+     sim.refreshRoute();
+     if(!sim.route.length||sim.offRoadTime>0){toast('Return to the road for GPS');return}
+     if(sim.stats.fuel<=0){toast('Telefon → Garaj · Isi minyak');return}
+   }
+   if(sim.target===null){showMap();return}assisted=!assisted;update()}
  function open(){persist();opened=true;$('drawer').hidden=false;resetInput();panel()}
  function close(){opened=false;view.showroom=false;document.body.classList.remove('showroom');$('drawer').hidden=true;resetInput()}
  function toggle(){opened?close():open()}
@@ -131,10 +139,10 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    if(!$('welcome').hidden){lesson=0;sim.stats.guided=false;persist()}
    running=true;persist();view.beginDrive();$('intro').hidden=true;audioStart();toast('Assalamualaikum! Bah, jalan tah.');update()}
  $('phone').onclick=toggle;$('close').onclick=close;$('cam').onclick=()=>view.toggleCamera();$('action').onclick=doAction;$('assist').onclick=setAssist;
- $('recover').onclick=()=>{sim.recover();persist();view.beginDrive();toast(tr('Kereta dipulihkan ke jalan.','Recovered to road.'));};
+ $('recover').onclick=()=>{if(!sim.recover()){toast('Off road · return or call for a tow');return}persist();view.beginDrive();toast(tr('Kereta dipulihkan ke jalan.','Recovered to road.'));};
  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab!;panel()});
  const mapping:Record<string,string>={w:'up',arrowup:'up',s:'down',arrowdown:'down',a:'left',arrowleft:'left',d:'right',arrowright:'right',' ':'brake'};
- addEventListener('keydown',e=>{if(!running||atlas.open)return;if(e.key.toLowerCase()==='m'&&!(e.target as HTMLElement).matches('input,select'))showMap();if((e.target as HTMLElement)?.matches('input,select'))return;let k=e.key.toLowerCase();if(mapping[k]){e.preventDefault();keys.add(mapping[k]);mobileInput=false;if(assisted)assisted=false}if(e.repeat)return;if(k==='h')honk();if(k==='p')toggle();if(k==='c')view.toggleCamera();if(k==='e')doAction();if(k==='escape')close();if(k==='g')setAssist()});
+ addEventListener('keydown',e=>{if(!running||atlas.open||sim.stranded)return;if(e.key.toLowerCase()==='m'&&!(e.target as HTMLElement).matches('input,select'))showMap();if((e.target as HTMLElement)?.matches('input,select'))return;let k=e.key.toLowerCase();if(mapping[k]){e.preventDefault();keys.add(mapping[k]);mobileInput=false;if(assisted)assisted=false}if(e.repeat)return;if(k==='h')honk();if(k==='p')toggle();if(k==='c')view.toggleCamera();if(k==='e')doAction();if(k==='escape')close();if(k==='g')setAssist()});
  addEventListener('keyup',e=>keys.delete(mapping[e.key.toLowerCase()]));
  const stickSteer=bindJoystick($('steer-stick'),'x',()=>{if(running&&!opened){assisted=false;mobileInput=true}});
  const stickDrive=bindJoystick($('drive-stick'),'y',()=>{if(running&&!opened){assisted=false;mobileInput=true}});
@@ -148,7 +156,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    cloud.mount($('cloud'));
    $('replay').onclick=()=>{lesson=0;sim.stats.guided=false;tab='jobs';close();update();persist()};
  }else if(tab==='jobs'){p.innerHTML=sim.active?'<div class="job">'+portrait(sim.active.person)+'<span class="eyebrow">JOB AKTIF</span><h3>BRU '+sim.active.service+'</h3><p>'+sim.active.person+' · '+customers[sim.active.person].trait+'</p><p>'+safe(data.stops[sim.active.from].name)+' → '+safe(data.stops[sim.active.to].name)+'</p><p>'+tr('Memandu ke penanda hijau, berhenti, kemudian tekan E.','Drive to the green marker, stop, then press E.')+'</p><button class="primary" id="resume">'+tr('Sambung memandu','Resume driving')+'</button></div>':sim.jobs.map(j=>'<div class="job offer">'+portrait(j.person)+'<div class="head"><span>BRU '+j.service+'</span><span>BND '+j.pay.toFixed(2)+'</span></div><h3>'+safe(j.person)+' · '+safe(j.detail)+'</h3><p class="voice">'+customers[j.person].trait+' · “'+safe(customers[j.person].request)+'”</p><p>'+safe(data.stops[j.from].name)+' → '+safe(data.stops[j.to].name)+'</p><div class="row"><button class="primary" data-accept="'+j.id+'">'+tr('Terima','Accept')+'</button><button data-decline="'+j.id+'">'+tr('Tolak','Decline')+'</button></div></div>').join('');if(!sim.stats.guided&&!sim.active)p.insertAdjacentHTML('afterbegin','<p>Tap Terima to accept a job. Use GPS to reach the green marker.</p>');
- p.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(b=>b.onclick=()=>{if(sim.choose(Number(b.dataset.accept))){persist();close();update()}});p.querySelectorAll<HTMLButtonElement>('[data-decline]').forEach(b=>b.onclick=()=>{sim.decline(Number(b.dataset.decline));panel()});p.querySelector<HTMLButtonElement>('#resume')?.addEventListener('click',close)}
+ p.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(b=>b.onclick=()=>{if(sim.choose(Number(b.dataset.accept))){assisted=false;persist();close();update()}});p.querySelectorAll<HTMLButtonElement>('[data-decline]').forEach(b=>b.onclick=()=>{sim.decline(Number(b.dataset.decline));panel()});p.querySelector<HTMLButtonElement>('#resume')?.addEventListener('click',close)}
  else if(tab==='garage'){
    const s=sim.stats;
    const names=['Factory','Honey','Cherry','Jade','Sky','Plum','Pearl','Ink'];
@@ -183,33 +191,105 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  }
  const drawMap=createMap(sim),map=$<HTMLCanvasElement>('map');
  const atlas=$<HTMLDialogElement>('atlas');
+ const waypoint=$<HTMLSelectElement>('waypoint');
+ for(const [i,stop] of data.stops.entries())waypoint.add(new Option(stop.name,String(i)));
+ waypoint.onchange=()=>{
+   if(sim.navigate(waypoint.value===''?null:Number(waypoint.value))){
+     assisted=false;persist();update();atlas.close();
+   }
+ };
  function showMap(){
    if(!running||opened)return;
    opened=true;resetInput();
    drawMap($<HTMLCanvasElement>('overview'),true);
-   $('trip').textContent=sim.active?data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name+' · '+routeMetres(sim)+' m':'Bandar Seri Begawan';
+   waypoint.hidden=!!sim.active;
+   waypoint.value=sim.destination===null?'':String(sim.destination);
+   $('trip').textContent=sim.destination!==null?data.stops[sim.destination].name+' · '+routeMetres(sim)+' m':sim.active?data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name+' · '+routeMetres(sim)+' m':'Bandar Seri Begawan';
    atlas.showModal();
  }
  $('expand').onclick=showMap;
  $('dismiss').onclick=()=>atlas.close();
  atlas.onclose=()=>{opened=false;resetInput()};
+ const roadside=$<HTMLDialogElement>('roadside');
+ const call=$<HTMLButtonElement>('rescueAction');
+ let dispatching=false;
+ roadside.oncancel=e=>e.preventDefault();
+ function rescuePanel(){
+   if(!running||!sim.stranded){
+     if(roadside.open)roadside.close();
+     return;
+   }
+   const water=sim.incident==='water',tow=!!sim.incident;
+   if(!roadside.open){
+     assisted=false;resetInput();cloud.endChallenge();
+     if(opened)close();
+     roadside.showModal();
+     persist();
+   }
+   roadside.dataset.cause=sim.incident??'repair';
+   $('incidentTitle').textContent=water?'TENGGELAM!':tow?'STUCK!':'BREAKDOWN';
+   $('quip').textContent=water?'Adui, kereta ani bukan perahu!':tow?'Bah, tayar sudah sangkut!':'Inda dapat jalan lagi, bos.';
+   $('rescueTitle').textContent=water?'Water recovery':tow?'Stuck in the grass':'Repairs required';
+   const price=tow?sim.towPrice:sim.emergency?0:sim.repairPrice;
+   $('rescueInfo').textContent='Kondisi '+Math.ceil(sim.stats.condition)+'% · BND '+sim.stats.cash.toFixed(2)+
+     (water?' · Water damage −35%':'')+(sim.active?' · Job kept':'')+
+     (tow?'':sim.emergency?' · Emergency patch to 35%':' · Repair to 100%');
+   const waiting=water&&sim.incidentAge<1.6;
+   call.disabled=waiting||dispatching;
+   call.textContent=dispatching?(tow?'Tow truck on the way…':'Repairing…'):waiting?'Locating vehicle…':
+     (tow?'Call tow truck':sim.emergency?'Emergency repair':'Repair vehicle')+' · '+(price?'BND '+price:'Free');
+   $('dispatchProgress').hidden=!dispatching;
+ }
+ call.onclick=()=>{
+   if(!sim.stranded||dispatching)return;
+   const tow=!!sim.incident;
+   dispatching=true;rescuePanel();
+   setTimeout(()=>{
+     if(tow)sim.callTow();else sim.roadsideRepair();
+     dispatching=false;resetInput();view.beginDrive();persist();update();
+     if(!sim.stranded)toast(tow?'Back on the road · GPS updated':'Bisai sudah · ready to drive');
+   },1800);
+ };
+ function guidance(){
+   const cue=$('turnCue');
+   cue.hidden=true;
+   if(sim.target===null||sim.stranded||!$('action').hidden)return;
+   if(sim.destination!==null){
+     $('label').textContent='FREE ROAM · GPS';
+     $('mission').textContent=data.stops[sim.destination].name;
+     $('hint').textContent=routeMetres(sim)+' m · '+tr('Buka peta untuk tukar','Change on map');
+   }
+   const turn=nextTurn(sim);
+   cue.hidden=false;
+   if(!turn){cue.textContent='Return to road · GPS';return}
+   const label=turn.direction==='uturn'?tr('Pusing balik','U-turn'):
+     turn.direction==='left'?tr('Belok kiri','Turn left'):
+     turn.direction==='right'?tr('Belok kanan','Turn right'):tr('Terus','Straight');
+   cue.textContent=label+' · '+(turn.metres<5?tr('sekarang','now'):turn.metres+' m');
+ }
  function update(){let h=Math.floor(sim.stats.time/60),m=Math.floor(sim.stats.time%60);$('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('weather').textContent=sim.weather==='rain'?tr('☂ HUJAN','☂ RAIN'):tr('☀ CERAH','☀ CLEAR');$('cash').textContent='$'+sim.stats.cash.toFixed(2);$('speed').textContent=String(Math.round(Math.abs(sim.speed)*3.6));$('gear-label').textContent=(sim.speed<-.25?'R · ':'')+'KM/J';$('fuel').style.width=sim.stats.fuel+'%';$('condition').style.width=sim.stats.condition+'%';$('fuelval').textContent=Math.round(sim.stats.fuel)+'%';$('condval').textContent=Math.round(sim.stats.condition)+'%';$('road').textContent=net.nearestRoad(sim.p).name||'Bandar Seri Begawan';$('assist').classList.toggle('on',assisted);$('assist').textContent='GPS bantuan: '+(assisted?'ON':'OFF');$('phone').innerHTML='▦ <span>'+tr('Telefon','Phone')+'</span>';if(sim.active&&sim.target!==null){const d=distance(sim.p,data.nodes[sim.target]);$('label').textContent='BRU '+sim.active.service.toUpperCase()+' · BND '+sim.active.pay+cloud.badge;$('mission').textContent=(sim.phase==='pickup'?tr('Ambil · ','Pick up · ','Ambil · '):tr('Hantar · ','Drop off · '))+data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name;$('hint').textContent=tr('Penanda GPS','GPS marker')+' · '+(sim.route.length?routeMetres(sim):Math.round(d/data.metadata.scale))+' m';$('action').hidden=d>12||Math.abs(sim.speed)>4;$('action').textContent=sim.phase==='pickup'?tr('Ambil [E]','Pick up [E]'):tr('Hantar [E]','Drop off [E]')}else{$('label').textContent='FREE ROAM · BSB';$('mission').textContent=tr('Selamat datang ke Bandar!','Welcome to Bandar!');$('hint').textContent=tr('Cari job dalam telefon kita.','Open your phone to find jobs.');$('action').hidden=true}guide();
    $('horn').classList.toggle('bonus',!!sim.atPickup&&!sim.tipReady);
    if(sim.active&&sim.atPickup){
      const total=greetings[sim.active.person][0];
      $('hint').textContent=sim.tipReady?'✓ +BND 3 on delivery · Ambil [E]':`Optional · Hon [H] ${sim.beeps}/${total} → +BND 3`;
    }
-   drawMap(map)}
- function frame(t:number){const dt=Math.min(.30,(t-last)/1000);last=t;if(running&&!opened){let throttle=stickDrive.value!==0?stickDrive.value*(stickDrive.value<0?.8:1):(keys.has('up')?1:0)-(keys.has('down')?.7:0),steer=stickSteer.value!==0?stickSteer.value:(keys.has('right')?1:0)-(keys.has('left')?1:0);for(let remain=dt;remain>0;){const step=Math.min(.035,remain);sim.tick(step,{throttle,steer,brake:keys.has('brake')||(mobileInput&&!assisted&&Math.abs(throttle)<.04),assist:assisted});remain-=step;}if(!sim.stats.guided&&!sim.active){
+   $('condition').style.background=sim.stats.condition<=35?'#ff7057':'';
+   guidance();
+   if(sim.offRoadTime>0&&!sim.stranded)$('hint').textContent='Grass · steer back onto the road!';
+   if(sim.target===null)$('assist').textContent=tr('Pilih destinasi','Choose destination');
+   rescuePanel();drawMap(map)}
+ function frame(t:number){const dt=Math.min(.30,(t-last)/1000);last=t;if(running&&!opened){const health=sim.stats.condition,disabled=sim.stranded;let throttle=stickDrive.value!==0?stickDrive.value*(stickDrive.value<0?.8:1):(keys.has('up')?1:0)-(keys.has('down')?.7:0),steer=stickSteer.value!==0?stickSteer.value:(keys.has('right')?1:0)-(keys.has('left')?1:0);for(let remain=dt;remain>0;){const step=Math.min(.035,remain);sim.tick(step,{throttle,steer,brake:keys.has('brake')||(mobileInput&&!assisted&&Math.abs(throttle)<.04),assist:assisted});remain-=step;}if(!sim.stats.guided&&!sim.active){
    if(lesson===0&&sim.speed>.25)lesson++;
    else if(lesson===1&&Math.abs(steer)>.15)lesson++;
    else if(lesson===2&&sim.speed<-.25)lesson++;
    else if(lesson===3&&keys.has('brake')&&Math.abs(sim.speed)<.2)lesson++;
  }
- cloud.visit('drive');
+ if(sim.target===null&&assisted){assisted=false;persist()}
+ if(sim.stats.condition!==health||sim.stranded!==disabled){update();persist()}
+ if(!sim.stranded)cloud.visit('drive');
  if(sim.events.length)toast(sim.events.shift()!);if(t>saveAt+4000){persist();saveAt=t}}else if(opened)sim.speed*=Math.exp(-dt*4);view.draw(sim,dt);if(gain&&osc&&audio){gain.gain.setTargetAtTime(running&&!muted&&!opened?.016+Math.abs(sim.speed)*.0018:0,audio.currentTime,.1);osc.frequency.setTargetAtTime([42,36,29,53][sim.stats.car]+Math.abs(sim.speed)*4,audio.currentTime,.08)}if(t>lastUI+120){update();lastUI=t}if(t>toastUntil)$('dialog').classList.remove('visible');frames++;if(t-fpsAt>=1000){fps=frames*1000/(t-fpsAt);frames=0;fpsAt=t;if(t>4000&&fps<24&&view.renderer.getPixelRatio()>.72){view.renderer.setPixelRatio(.7);view.resize()}}requestAnimationFrame(frame)}
  addEventListener('pagehide',()=>persist());update();requestAnimationFrame(frame);
  // Read-only diagnostic surface used by QA; no save or state mutation functions.
- Object.defineProperty(window,'bruDiagnostics',{get:()=>({fps,car:sim.stats.car,paint:sim.stats.paint,duck:sim.stats.duck,beeps:sim.beeps,tips:sim.stats.tips,calls:view.drawCalls,triangles:view.triangles,position:sim.p.slice(),speed:sim.speed,completed:sim.stats.completed,cash:sim.stats.cash,phase:sim.phase,active:sim.active?.service,target:sim.target!==null?data.nodes[sim.target]:null,roadCount:data.roads.length,buildings:data.buildings.length,steering:stickSteer.value,throttle:stickDrive.value,heading:sim.heading,cameraYaw:view.cameraYaw,worldReady:true})});
+ Object.defineProperty(window,'bruDiagnostics',{get:()=>({fps,condition:sim.stats.condition,incident:sim.incident,assisted,car:sim.stats.car,paint:sim.stats.paint,duck:sim.stats.duck,beeps:sim.beeps,tips:sim.stats.tips,calls:view.drawCalls,triangles:view.triangles,position:sim.p.slice(),speed:sim.speed,completed:sim.stats.completed,cash:sim.stats.cash,phase:sim.phase,active:sim.active?.service,target:sim.target!==null?data.nodes[sim.target]:null,roadCount:data.roads.length,buildings:data.buildings.length,steering:stickSteer.value,throttle:stickDrive.value,heading:sim.heading,cameraYaw:view.cameraYaw,worldReady:true})});
 }
 boot().catch(e=>{$('error').hidden=false;$('error').textContent='BRU: Open Roads gagal dibuka. Cuba browser WebGL yang menyokong grafik 3D. '+e.message;console.error(e)});

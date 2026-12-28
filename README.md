@@ -1,5 +1,5 @@
 # BRU: Open Roads
-**Early access 0.5.1 | Bandar Seri Begawan**
+**Early access 0.6.0 | Bandar Seri Begawan**
 
 An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. Guest driving requires no paid service, external API or real-money purchase.
 
@@ -16,7 +16,7 @@ npx tsc --noEmit
 npm test
 ```
 
-Drive with **WASD or arrow keys**, Space to brake, E to collect/deliver, P to open phone, C to toggle camera, G to toggle GPS assist after accepting a job. Touchscreen pedals and steering appear on mobile. Accept a job on the phone, follow the GPS route, slow/stop within the green marker, then collect and deliver. GPS assistance follows the road graph as an accessibility aid. Phone controls manage earnings, vehicle upgrades, fuel, repair, company name, weather/time and audio. Choose Continue Driving after refreshing to return to the last checkpoint.
+Drive with **WASD or arrow keys**, Space to brake, E to collect/deliver, P to open phone, C to toggle camera, M to open the map and G to toggle GPS assist with a job or destination. Touchscreen pedals and steering appear on mobile. Accept a job on the phone, follow the GPS route, slow/stop within the green marker, then collect and deliver. GPS assistance follows the road graph as an accessibility aid. Phone controls manage earnings, vehicle upgrades, fuel, repair, company name, weather/time and audio. Choose Continue Driving after refreshing to return to the last checkpoint.
 
 ## Geographic scope
 The game uses a 27 December 2026 OpenStreetMap extract around central Bandar Seri Begawan (4.881–4.900°N, 114.931–114.946°E). The road geometry and building footprints are projected at 70% geographic distance; rendering includes 2,986 road segments, navigable graph 2,657 nodes / 2,938 edges, and 726 building footprints. Roads maintain their relative placement and names where present; fictional service locations are snapped to mutually routable nodes. Two complete river multipolygons provide further authentic shorelines. Separate Copernicus DEM samples add scenic relief, while road/river/building corridors remain flattened for arcade play. Landmark models include a detailed mosque exterior, lagoon reflection, Royal Regalia dome, and sculptural turquoise clock. Building heights, road widths, materials, foliage and landmark models are original stylisations. It is not a navigation product. OSM attribution and source database license are in [public/data/LICENSE.md](public/data/LICENSE.md).
@@ -24,13 +24,14 @@ The game uses a 27 December 2026 OpenStreetMap extract around central Bandar Ser
 ## Architecture
 * src/world.ts — data, spatial indexing, road matching, graph routing and building footprint tests.
 * src/simulation.ts — serializable economy, vehicle state and arcade dynamics, missions, NPC schedule, dialogue and weather.
+* src/navigation.ts and src/traffic.ts — turn guidance, assisted lane paths and traffic movement and contact.
 * src/render.ts — Three.js world, vehicle and camera presentation; original tiled merged geometry, instancing, adaptive resolution and local traffic visuals.
 * src/main.ts / style.css — HUD, minimap, input actions, phone, accessibility settings and feedback.
 * src/save.ts — localStorage primary with IndexedDB fallback/backup.
 * scripts/import-osm.py — deterministic XML→JSON data transform. Data is vendored; no live map queries during play.
 
 ## Known limitations
-Initial downtown slice only; no other districts or water-taxi gameplay. GPS assist is graph following rather than physical self-driving. Simplified arcade vehicle movement, building and boundary collisions, not road-certified physics; traffic is ambient with simplified lane offsets, no full vehicle collision or signal simulation. NPC lives are lightweight time/location templates and text conversations, not a full individual agent simulation. No school/payer private data, no calendar-event simulation. No GLB import pipeline or licensed real business logos; geometry is original runtime-generated. Language settings cover essential UI phrases, not complete translations; NPC dialogue stays Bahasa Brunei. Night lighting/rain are stylised; no real-time flood simulation. Desktop/mobile browser performance varies and device-specific testing is needed.
+Initial downtown slice only; no other districts or water-taxi gameplay. GPS assist is graph following rather than physical self-driving. Simplified arcade vehicle movement, building and boundary collisions, not road-certified physics; player impacts use rectangular car footprints with simplified damage. Traffic lacks NPC-to-NPC collisions and signal simulation. NPC lives are lightweight time/location templates and text conversations, not a full individual agent simulation. No school/payer private data, no calendar-event simulation. No GLB import pipeline or licensed real business logos; geometry is original runtime-generated. Language settings cover essential UI phrases, not complete translations; NPC dialogue stays Bahasa Brunei. Night lighting/rain are stylised; no real-time flood simulation. Desktop/mobile browser performance varies and device-specific testing is needed.
 
 ## GitHub Pages
 Intended repo: https://github.com/ridhwanahad/bru-open-roads
@@ -99,3 +100,17 @@ Lights fade on between 17:15 and 18:00 and fade out between 06:00 and 06:45. Use
 Your vehicle projects two moving headlight beams in both chase and cockpit view. Traffic uses illuminated lenses. A shared light map lights roads and verges without a separate light or shadow pass per lamp. Building windows use varied colours and occupancy. The 783 lamp positions are decorative estimates checked against mapped road widths, building footprints and water.
 
 [Mobile gameplay](docs/v0.5.1/mobile-night.png) · [Chase camera](docs/v0.5.1/night.jpg) · [Cockpit](docs/v0.5.1/cockpit.jpg) · [Shops](docs/v0.5.1/shops.jpg) · [Lagoon](docs/v0.5.1/lagoon.jpg)
+
+### v0.6.0 · Roadside rescue and GPS
+
+- Open the map and pick any of the five stops in free roam. Turn directions and distances appear on the HUD. GPS assistance follows the left side of the road where possible, slows into bends and stops at the destination. Manual controls cancel assistance. Accepting a job replaces the free-roam destination.
+- Steer back promptly if the grass warning appears. You get 1.6 seconds just beyond the shoulder. Driving deep into the grass gets you stuck immediately. Tap **Call tow truck** to return to a safe road for BND 5.
+- Entering open water sinks the car and removes 35 condition points. **TENGGELAM!** means “Sunk!” Water recovery costs BND 15. Mapped road crossings stay passable.
+- A traffic impact costs 4–35 condition points depending on closing speed. At 20% or below you must repair before driving again. Full repair costs BND 0.40 per missing point, rounded up to a whole BND. Tow fees stop at your available balance. If you break down and cannot afford a full repair, a free emergency patch restores 35% condition.
+- Refreshing keeps the incident. A tow preserves the job and recalculates GPS. Damage or a tow forfeits clean-driving credit. A roadside emergency ends the current ranked attempt.
+
+Dispatch uses a short timed screen. There is no animated tow vehicle. Off-road detection estimates the shoulder from mapped road widths. Some river edges use approximate channel widths. GPS assistance can still hesitate in traffic or at complex junctions.
+
+[GPS](docs/v0.6/navigation-turn.png) · [Grass tow](docs/v0.6/grass.png) · [Water recovery](docs/v0.6/sunk.png) · [Repair](docs/v0.6/breakdown.png)
+
+Run `node tests/roadside.cjs` against the production preview on port 4174 for the mobile Chromium scenario. This uses a disposable guest save with known starting positions, keyboard acceleration and touch interactions. The simulation suite covers all 20 ordered stop pairs, collision damage, bridge crossings and low-balance recovery.

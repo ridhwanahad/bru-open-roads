@@ -1,4 +1,4 @@
-import {distance,type Point,type WorldData} from './world.ts';
+import {distance,riverWidth,type Point,type WorldData} from './world.ts';
 import type {Simulation} from './simulation.ts';
 
 export function routeMetres(sim:Simulation){
@@ -9,11 +9,6 @@ export function routeMetres(sim:Simulation){
     prev=next;
   }
   return Math.round(total/sim.net.data.metadata.scale);
-}
-
-export function riverWidth(name:string){
-  return name==='Sungai Brunei'?65:name==='Sungai Kianggeh'?7:
-    name==='Kedayan River'||name==='Sungai Kedayan'?25:0;
 }
 
 function baseMap(data:WorldData){

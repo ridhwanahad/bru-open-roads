@@ -113,7 +113,8 @@ export class Cloud {
       }
     });
   }
-  cancel(){this.run=undefined;this.syncing=false}
+  endChallenge(){this.run=undefined}
+  cancel(){this.endChallenge();this.syncing=false}
   get connected(){return !!this.account}
   get badge(){return this.run?' · Ranked '+Math.min(3,Math.max(0,this.run.step-1))+'/3':''}
   private board:Entry[]|null=null;

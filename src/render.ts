@@ -4,7 +4,7 @@ import {hip} from './frontage.ts';
 import {buildingShade,frond} from './streetscape.ts';
 import {DriverCar} from './vehicle.ts';
 import {resident} from './residents.ts';
-import {riverWidth} from './map.ts';
+import {riverWidth} from './world.ts';
 import {streetSigns} from "./signs.ts";
 import * as THREE from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
@@ -46,11 +46,13 @@ export class View{
  updateSigns:(p:Point)=>void;
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(65,1,.2,650);renderer:THREE.WebGLRenderer; sun=new THREE.DirectionalLight(0xffdfaa,2.4);ambient=new THREE.HemisphereLight(0xbadfff,0x4c6342,2.0); contact=shadowTexture();
  clouds:THREE.Sprite[]=[];
+ // x/z of impact and time since submersion. Render on water faces only.
+ splash={value:new THREE.Vector3(0,0,-1)};
  fleet=new Map<number,DriverCar>();
  car=new DriverCar(0,this.contact);
  showroom=false;
  shade:ReturnType<typeof buildingShade>;
- roadMat=mat(0x424c50,.91);waterMat=new THREE.MeshStandardMaterial({color:0x47878d,roughness:.31,metalness:.18});lighting:NightLighting;windows:THREE.MeshStandardMaterial; rain:THREE.Points;marker=new THREE.Group();pedestrians:ReturnType<typeof resident>[]=[];traffic:{path:number[],p:Point,idx:number,t:number,m:THREE.Group,speed:number}[]=[];landmarks=new Map<string,THREE.Group>();mode=0;carIndex=0;time=0; lagoon:Reflector|null=null; scenic=true;cameraYaw=0;cameraReset=true; frame=0;drawCalls=0;triangles=0; chunks:{mesh:THREE.Object3D,x:number,z:number}[]=[];
+ roadMat=mat(0x424c50,.91);waterMat=new THREE.MeshStandardMaterial({color:0x47878d,roughness:.31,metalness:.18});lighting:NightLighting;windows:THREE.MeshStandardMaterial; rain:THREE.Points;marker=new THREE.Group();pedestrians:ReturnType<typeof resident>[]=[];traffic:THREE.Group[]=[];landmarks=new Map<string,THREE.Group>();mode=0;carIndex=0;time=0; lagoon:Reflector|null=null; scenic=true;cameraYaw=0;cameraReset=true; frame=0;drawCalls=0;triangles=0; chunks:{mesh:THREE.Object3D,x:number,z:number}[]=[];
  constructor(readonly net:Network,readonly canvas:HTMLCanvasElement){const data=net.data;this.renderer=new THREE.WebGLRenderer({canvas,antialias:!matchMedia("(pointer: coarse)").matches,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia("(pointer: coarse)").matches?1:1.25));this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.scene.background=new THREE.Color(0xa6d8e5);this.scene.fog=new THREE.FogExp2(0xa6d8e5,.0018);this.shade=buildingShade(data);
  this.lighting=new NightLighting(this.scene,net);
  this.scene.add(this.sun,this.ambient,this.skyDome,this.shade);this.sun.position.set(-180,340,120);const g=new THREE.Mesh(new THREE.PlaneGeometry(1800,2200,90,110),new THREE.MeshStandardMaterial({color:0xabb495,map:noiseTexture('#829d68','ground'),roughness:1}));(g.material as THREE.MeshStandardMaterial).map!.repeat.set(125,150);g.rotation.x=-Math.PI/2;g.position.y=-.04;this.lighting.pave([g.geometry],g.material,true);this.scene.add(g);
@@ -64,6 +66,20 @@ export class View{
  let rivers:THREE.BufferGeometry[]=[];for(const r of data.river){const w=riverWidth(r.n);if(w){for(let j=1;j<r.p.length;j++){if(distance(r.p[j],r.p[j-1])<180)rivers.push(segment(r.p[j],r.p[j-1],w,-.015))}}}
  const wt=noiseTexture('#9ec8c9','asphalt');
  wt.repeat.set(.48,3.6);
+ this.waterMat.onBeforeCompile=shader=>{
+   shader.uniforms.uSplash=this.splash;
+   shader.vertexShader='varying vec2 riverPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\n riverPoint=(modelMatrix*vec4(position,1.)).xz;');
+   shader.fragmentShader='varying vec2 riverPoint; uniform vec3 uSplash;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     if(uSplash.z>=0.){
+       float radius=distance(riverPoint,uSplash.xy);
+       float wave=abs(fract(radius/1.4-uSplash.z*1.68)-.5);
+       float crest=(1.-smoothstep(.015,.065,wave))*(1.-smoothstep(.2,4.6,radius));
+       outgoingLight+=vec3(.26,.55,.62)*crest;
+     }
+     #include <opaque_fragment>
+   `);
+ };
  this.waterMat.bumpMap=wt;
  this.waterMat.bumpScale=.16;
  this.waterMat.map=wt;const wgs=data.water.map(p=>flat(p,-.008));for(const geo of wgs){const p=geo.getAttribute('position'),uv=geo.getAttribute('uv');for(let j=0;j<p.count;j++)uv.setXY(j,p.getX(j)/9,p.getZ(j)/9)}batch(rivers,this.waterMat);batch(wgs,this.waterMat);
@@ -163,7 +179,10 @@ export class View{
    this.scene.add(character.root);
    this.pedestrians.push(character);
  }
- let stops=data.stops;for(let i=0;i<11;i++){let a=stops[i%stops.length].node,b=stops[(i+2)%stops.length].node,path=net.route(a,b);if(path.length<2)continue;const car=cityCar([0xe1e1e1,0x94bac2,0xc3443d,0x33424b][i%4],this.lighting);this.scene.add(car);let idx=Math.floor(rand(i+20)*(path.length-1));this.traffic.push({path,p:[...data.nodes[path[idx]]],idx,t:rand(i+15),m:car,speed:5+rand(i)*6})}
+ for(let i=0;i<11;i++){
+   const car=cityCar([0xe1e1e1,0x94bac2,0xc3443d,0x33424b][i%4],this.lighting);
+   this.scene.add(car);this.traffic.push(car);
+ }
  this.resize();window.addEventListener('resize',()=>this.resize());this.camera.position.set(0,15,-25);
  }
  beginDrive(){this.scenic=false;this.cameraReset=true;}
@@ -176,8 +195,13 @@ export class View{
    this.fleet.set(this.carIndex,this.car);
    this.scene.add(this.car);
  }
- this.car.position.set(p[0],0,p[1]);
- this.car.rotation.y=sim.heading;
+ const submerged=sim.incident==='water';
+ const sink=submerged?Math.min(1,sim.incidentAge/1.85):0;
+ const cockpit=this.mode===1&&!submerged;
+ this.car.position.set(p[0],-sink*(1.36+1.15*sink),p[1]);
+ this.car.rotation.order='YXZ';
+ this.car.rotation.set(sink*.39,sim.heading,-sink*.16);
+ this.splash.value.set(p[0],p[1],submerged?sim.incidentAge:-1);
  const night=nightLevel(sim.stats.time);
  this.car.update(sim,dt,night);
  this.car.paint.emissive.copy(this.car.paint.color);
@@ -186,14 +210,18 @@ export class View{
  const fx=Math.sin(sim.heading),fz=Math.cos(sim.heading),mp=this.net.data.landmarks.mosque;
  let sx=fx,sz=fz;
  if(this.scenic&&mp){const d=distance(p,mp);sx=(mp[0]-p[0])/Math.max(.01,d);sz=(mp[1]-p[1])/Math.max(.01,d);this.cameraYaw=Math.atan2(sx,sz)}
- else {if(this.cameraReset||this.mode===1)this.cameraYaw=sim.heading;
+ else {if(this.cameraReset||cockpit)this.cameraYaw=sim.heading;
   else {const delta=Math.atan2(Math.sin(sim.heading-this.cameraYaw),Math.cos(sim.heading-this.cameraYaw));this.cameraYaw+=delta*(1-Math.exp(-dt*13));}
   sx=Math.sin(this.cameraYaw);sz=Math.cos(this.cameraYaw)}
  const distanceBack=this.scenic?13:(this.camera.aspect<.8?9.4:7.25)+Math.min(2,Math.abs(sim.speed)*.12),elevation=this.scenic?6.8:3.62+Math.min(.75,Math.abs(sim.speed)*.045);
- const cp=this.mode===1?new THREE.Vector3(p[0]+fx*.73,1.43,p[1]+fz*.73):new THREE.Vector3(p[0]-sx*distanceBack,elevation,p[1]-sz*distanceBack);
+ const cp=cockpit?new THREE.Vector3(p[0]+fx*.73,1.43,p[1]+fz*.73):new THREE.Vector3(p[0]-sx*distanceBack,elevation,p[1]-sz*distanceBack);
  // Position and look direction are derived from the same filtered heading, so right stays screen-right during curves.
- if(this.frame===0||this.mode===1||this.cameraReset)this.camera.position.copy(cp);else this.camera.position.lerp(cp,1-Math.exp(-dt*11));
- if(!this.scenic&&this.mode===0&&this.net.blocked([cp.x,cp.z]))this.camera.position.lerp(new THREE.Vector3(p[0],6,p[1]),.55);this.camera.lookAt(p[0]+sx*(this.scenic?35:this.mode===1?18:this.camera.aspect<.8?4:5.8),this.mode===1?1.52:this.scenic?7.2:1.04,p[1]+sz*(this.scenic?35:this.mode===1?18:this.camera.aspect<.8?4:5.8));this.cameraReset=false;this.car.visible=this.mode!==1;
+ if(this.frame===0||cockpit||this.cameraReset)this.camera.position.copy(cp);else this.camera.position.lerp(cp,1-Math.exp(-dt*11));
+ if(!this.scenic&&this.mode===0&&this.net.blocked([cp.x,cp.z]))this.camera.position.lerp(new THREE.Vector3(p[0],6,p[1]),.55);this.camera.lookAt(p[0]+sx*(this.scenic?35:cockpit?18:this.camera.aspect<.8?4:5.8),cockpit?1.52:this.scenic?7.2:1.04,p[1]+sz*(this.scenic?35:cockpit?18:this.camera.aspect<.8?4:5.8));this.cameraReset=false;this.car.visible=!cockpit&&sink<1;
+ if(submerged){
+   this.camera.position.set(p[0]-fx*6+fz*3,4.3,p[1]-fz*6-fx*3);
+   this.camera.lookAt(p[0],.15,p[1]);
+ }
  if(this.showroom){
    const yaw=sim.heading+2.33+Math.sin(this.time*.48)*.55;
    const portrait=this.camera.aspect<1;
@@ -204,8 +232,11 @@ export class View{
    if(!portrait)this.camera.translateX(Math.min(2.3,185*this.camera.aspect*7/this.canvas.clientWidth));
    this.cameraReset=true;
  }
- for(const t of this.traffic){let a=this.net.data.nodes[t.path[t.idx]],b=this.net.data.nodes[t.path[t.idx+1]];if(!b){const next=this.net.route(t.path[t.path.length-1],t.path[0]);if(next.length>1)t.path=next;else t.path.reverse();t.idx=0;t.t=0;a=this.net.data.nodes[t.path[0]];b=this.net.data.nodes[t.path[1]]}let len=distance(a,b);t.t+=t.speed*dt/Math.max(.2,len);while(t.t>=1&&t.idx<t.path.length-2){t.t-=1;t.idx++;a=this.net.data.nodes[t.path[t.idx]];b=this.net.data.nodes[t.path[t.idx+1]];len=distance(a,b)}if(t.t>1)t.t=1; if(t.t===1&&t.idx===t.path.length-2){const next=this.net.route(t.path[t.path.length-1],t.path[0]);if(next.length>1)t.path=next;else t.path.reverse();t.idx=0;t.t=0;a=this.net.data.nodes[t.path[0]];b=this.net.data.nodes[t.path[1]];}
- let yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);const side=1.45;t.m.position.set(a[0]+(b[0]-a[0])*t.t+Math.cos(yaw)*side,0,a[1]+(b[1]-a[1])*t.t-Math.sin(yaw)*side);t.m.rotation.y+=Math.atan2(Math.sin(yaw-t.m.rotation.y),Math.cos(yaw-t.m.rotation.y))*(1-Math.exp(-dt*10));t.m.visible=distance([t.m.position.x,t.m.position.z],p)<180;}
+ this.traffic.forEach((mesh,i)=>{
+   const t=sim.traffic[i];
+   mesh.visible=!!t&&distance(t.p,p)<180;
+   if(mesh.visible){mesh.position.set(t.p[0],0,t.p[1]);mesh.rotation.y=t.yaw}
+ });
  for(let i=0;i<this.pedestrians.length;i++){const {root:o,arm}=this.pedestrians[i],n=sim.npcs[i];
  const client=n.name===sim.active?.person;
  const waiting=client&&sim.phase==='pickup';

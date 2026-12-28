@@ -11,7 +11,19 @@ test('manual driving updates position, fuel and time',()=>{const s=new Simulatio
 test('economy rejects unaffordable car; refuel and repair deduct cost',()=>{const s=new Simulation(net);assert.equal(s.buy(2),false);s.stats.fuel=50;assert.ok(s.service('fuel'));assert.equal(s.stats.fuel,100);assert.equal(s.stats.cash,89);s.stats.condition=50;assert.ok(s.service('repair'));assert.equal(s.stats.condition,100);assert.equal(s.stats.cash,69)});
 test('GPS assisted pickup and delivery can traverse both routes',()=>{const s=new Simulation(net);assert.ok(s.choose(s.jobs[0].id));let elapsed=0;for(let phase=0;phase<2;phase++){let done=false;for(let i=0;i<60*220;i++){s.tick(1/60,{throttle:0,steer:0,brake:false,assist:true});if(s.interact()){done=true;break}elapsed+=1/60;}assert.ok(done,`phase ${phase}: at ${s.p}, target ${data.nodes[s.target!]}; ${elapsed}s`)}assert.equal(s.stats.completed,1)});
 
-test('Manual steering and reverse stay outside unbridged mapped water',()=>{const s=new Simulation(net);for(let i=0;i<480;i++){s.tick(1/60,{throttle:i<240?1:-.8,steer:i<240?-.75:.6,brake:false,assist:false});const r=net.nearestRoad(s.p);assert.ok(!net.onWater(s.p)||r.d<=r.w*.57+.7,'car left roadway into water')}});
+test('Leaving the bank triggers a water rescue and prevents driving underwater',()=>{
+  const s=new Simulation(net);
+  for(let i=0;i<480;i++){
+    s.tick(1/60,{throttle:i<240?1:-.8,steer:i<240?-.75:.6,brake:false,assist:false});
+    if(net.inOpenWater(s.p)){
+      assert.equal(s.incident,'water');
+      assert.equal(s.speed,0);
+    }
+  }
+  assert.equal(s.incident,'water');
+  assert.ok(s.callTow());
+  assert.equal(net.inOpenWater(s.p),false);
+});
 
 import {career,reward,tierIndex,profile} from '../src/career.ts';
 import {migrate} from '../src/save.ts';

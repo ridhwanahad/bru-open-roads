@@ -139,6 +139,7 @@ export class NightLighting{
   }
   update(sim:Simulation,night:number,bodyVisible:boolean){
     const power=Math.max(night,sim.weather==='rain'?.54:0);
+    this.beams.visible=sim.incident!=='water';
     this.bulbs.emissiveIntensity=night*4;
     this.trafficFront.emissiveIntensity=power*3;
     this.trafficRear.emissiveIntensity=power*1.35;
