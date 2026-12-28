@@ -12,7 +12,15 @@ const assert=require('node:assert/strict');
   await p.route('https://abcdefghijklmnopqrst.supabase.co/**',async route=>{
     const req=route.request(),body=req.postDataJSON(),path=new URL(req.url()).pathname;
     let json={};calls.push(path);
-    if(path.endsWith('/otp'))assert.equal(body.email,address);
+    if(path.endsWith('/bru_ping')){
+      assert.deepEqual(Object.keys(body),['slot_id']);
+      assert.ok(Number.isInteger(body.slot_id)&&body.slot_id>=0&&body.slot_id<=65535);
+      assert.equal(req.headers().authorization,undefined);
+      assert.equal(req.headers().cookie,undefined);
+      assert.equal(req.headers().referer,undefined);
+      assert.ok(req.headers().apikey.startsWith('sb_publishable_'));
+    }
+    else if(path.endsWith('/otp'))assert.equal(body.email,address);
     else if(path.endsWith('/verify'))json={access_token:'test-only-session'};
     else if(path.endsWith('/bru_driver')){
       assert.equal(req.headers().authorization,'Bearer test-only-session');
@@ -53,6 +61,17 @@ const assert=require('node:assert/strict');
   await p.waitForSelector('#download');assert.equal(a.revision,2);
   await p.tap('#visibility');await p.waitForSelector('#ranked');
   await p.tap('#logout');await p.waitForSelector('#connect');
+  const endpoint='/rest/v1/rpc/bru_ping';
+  assert.ok(!calls.includes(endpoint));
+  await p.reload();await p.waitForFunction(()=>window.bruDiagnostics?.worldReady);
+  assert.equal(await p.isChecked('#countSession'),false);
+  await p.check('#countSession');
+  assert.ok(!calls.includes(endpoint));
+  const sent=p.waitForResponse(r=>r.url().endsWith(endpoint));
+  await p.tap('#start');await sent;
+  await p.tap('#phone');await p.tap('[data-tab=settings]');
+  await p.uncheck('#countSession');
+  assert.equal(calls.filter(c=>c===endpoint).length,1);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -25,7 +25,7 @@ alter table bru_private.challenges enable row level security;
 revoke all on all tables in schema bru_private from public,anon,authenticated;
 
 -- No direct client access to tables. Derive ownership exclusively from Auth.
-create function public.bru_driver(action text, payload jsonb default '{}'::jsonb)
+create function bru_private.driver(action text, payload jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
   me uuid:=auth.uid();
@@ -103,6 +103,13 @@ begin
   end case;
   return '{}'::jsonb;
 end $$;
-revoke all on function public.bru_driver(text,jsonb) from public,anon;
+revoke all on function bru_private.driver(text,jsonb) from public,anon,authenticated;
+grant execute on function bru_private.driver(text,jsonb) to authenticated;
+
+-- Resolve the private function at definition time. Callers need no schema usage.
+create function public.bru_driver(action text, payload jsonb default '{}'::jsonb)
+returns jsonb language sql security invoker set search_path=''
+return bru_private.driver(action,payload);
+revoke all on function public.bru_driver(text,jsonb) from public,anon,authenticated;
 grant execute on function public.bru_driver(text,jsonb) to authenticated;
 commit;

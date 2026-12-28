@@ -7,7 +7,8 @@ import {createMap,routeMetres} from './map.ts';
 import './style.css';
 import {Network,distance,type WorldData,type Point} from './world.ts';
 import {Simulation,cars,paints} from './simulation.ts';
-import {Cloud,enabled} from './cloud.ts';
+import {Cloud,enabled,countEnabled,ping} from './cloud.ts';
+import {Presence} from './presence.ts';
 import {tiers,tierIndex} from './career.ts';
 import {load,save,checkpoint,restore} from './save.ts';
 import {View} from './render.ts';
@@ -166,6 +167,11 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    finishGuide();$('start').click();
  };
  $('aboutGuide').onclick=()=>welcome(true);
+ const presence=new Presence(ping);
+ const includeSession=$<HTMLInputElement>('countSession');
+ $('countOption').hidden=!countEnabled;
+ includeSession.checked=false;
+ includeSession.onchange=()=>presence.consent(includeSession.checked);
  $('accountLink').hidden=!enabled;
  $('accountLink').onclick=()=>{
    $('start').click();tab='career';open();
@@ -240,7 +246,14 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    });
    p.querySelector('#refuel')?.addEventListener('click',()=>{toast(sim.service('fuel')?'Minyak penuh!':'Minyak penuh atau duit inda cukup.');persist();panel()});p.querySelector('#repair')?.addEventListener('click',()=>{toast(sim.service('repair')?'Kereta sudah baik.':'Tiada kerosakan atau duit inda cukup.');persist();panel()})}
  else if(tab==='company'){p.innerHTML='<div class="job"><span class="eyebrow">SYARIKAT</span><div class="paneltext"><label>Nama syarikat <input id="company" maxlength="32" value="'+safe(sim.stats.company)+'"></label><p><b>BND '+sim.stats.cash.toFixed(2)+'</b> · ★ '+sim.stats.rating+' · '+sim.stats.completed+' job</p></div></div><h3>Transaksi</h3>'+sim.stats.history.slice(0,15).map(h=>'<div class="job"><div class="head"><span>'+safe(h.label)+'</span><span>'+ (h.delta>0?'+':'')+h.delta.toFixed(2)+'</span></div></div>').join('')+'<p class="paneltext">Fleet dan pekerja NPC: dirancang untuk versi seterusnya.</p>';p.querySelector<HTMLInputElement>('#company')!.onchange=e=>{sim.stats.company=(e.target as HTMLInputElement).value||'BRU Transport';persist()}}
- else {p.innerHTML='<div class="settings-row"><label>Bahasa UI</label><select id="lang"><option value="bn">Bahasa Brunei</option><option value="ms">Bahasa Melayu</option><option value="en">English</option></select></div><div class="settings-row"><label>Bunyi enjin</label><button id="mute">'+(muted?'OFF':'ON')+'</button></div><div class="settings-row"><label>Cuaca</label><button id="rain">'+(sim.weather==='rain'?'Hujan':'Cerah')+'</button></div><div class="settings-row"><label>Waktu</label><button id="night">'+(nightLevel(sim.stats.time)>=.5?'Malam':'Siang')+'</button></div><div class="settings-row"><label>Pixel ratio</label><button id="quality">Prestasi</button></div><p class="paneltext">Mobile: joystick kiri stereng; joystick kanan maju/undur; brek di tengah. Desktop: P telefon · G bantuan GPS · C kamera · E ambil/hantar · Space brek. Bahasa NPC Brunei (teks). Peta OSM 70% skala; bangunan bergaya. Tiada pembelian sebenar.</p><button id="wipe">Reset kemajuan</button>';const sl=p.querySelector<HTMLSelectElement>('#lang')!;sl.value=lang;sl.onchange=()=>{lang=sl.value;persist();update();panel()};p.querySelector('#mute')?.addEventListener('click',()=>{muted=!muted;persist();panel()});p.querySelector('#rain')?.addEventListener('click',()=>{sim.weather=sim.weather==='rain'?'clear':'rain';panel()});p.querySelector('#night')?.addEventListener('click',()=>{sim.stats.time=nightLevel(sim.stats.time)>=.5?480:1200;persist();panel()});p.querySelector('#quality')?.addEventListener('click',()=>{view.renderer.setPixelRatio(view.renderer.getPixelRatio()===1?Math.min(devicePixelRatio,1.5):1);view.resize()});p.querySelector('#wipe')?.addEventListener('click',()=>{if(confirm('Reset semua kemajuan?')){cloud.cancel();Object.assign(sim,new Simulation(net));lesson=0;assisted=false;persist();view.beginDrive();panel()}})}
+ else {p.innerHTML='<div class="settings-row"><label>Bahasa UI</label><select id="lang"><option value="bn">Bahasa Brunei</option><option value="ms">Bahasa Melayu</option><option value="en">English</option></select></div><div class="settings-row"><label>Bunyi enjin</label><button id="mute">'+(muted?'OFF':'ON')+'</button></div><div class="settings-row"><label>Cuaca</label><button id="rain">'+(sim.weather==='rain'?'Hujan':'Cerah')+'</button></div><div class="settings-row"><label>Waktu</label><button id="night">'+(nightLevel(sim.stats.time)>=.5?'Malam':'Siang')+'</button></div><div class="settings-row"><label>Pixel ratio</label><button id="quality">Prestasi</button></div><p class="paneltext">Mobile: joystick kiri stereng; joystick kanan maju/undur; brek di tengah. Desktop: P telefon · G bantuan GPS · C kamera · E ambil/hantar · Space brek. Bahasa NPC Brunei (teks). Peta OSM 70% skala; bangunan bergaya. Tiada pembelian sebenar.</p><button id="wipe">Reset kemajuan</button>';
+ if(countEnabled){
+   const opt=document.createElement('label');
+   opt.className='settings-row';
+   opt.append('Live count · Supabase · '+tr('Pilihan','Optional'),includeSession);
+   p.prepend(opt);
+ }
+ const sl=p.querySelector<HTMLSelectElement>('#lang')!;sl.value=lang;sl.onchange=()=>{lang=sl.value;persist();update();panel()};p.querySelector('#mute')?.addEventListener('click',()=>{muted=!muted;persist();panel()});p.querySelector('#rain')?.addEventListener('click',()=>{sim.weather=sim.weather==='rain'?'clear':'rain';panel()});p.querySelector('#night')?.addEventListener('click',()=>{sim.stats.time=nightLevel(sim.stats.time)>=.5?480:1200;persist();panel()});p.querySelector('#quality')?.addEventListener('click',()=>{view.renderer.setPixelRatio(view.renderer.getPixelRatio()===1?Math.min(devicePixelRatio,1.5):1);view.resize()});p.querySelector('#wipe')?.addEventListener('click',()=>{if(confirm('Reset semua kemajuan?')){cloud.cancel();Object.assign(sim,new Simulation(net));lesson=0;assisted=false;persist();view.beginDrive();panel()}})}
  }
  const drawMap=createMap(sim),map=$<HTMLCanvasElement>('map');
  const atlas=$<HTMLDialogElement>('atlas');
@@ -353,6 +366,8 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  if(!sim.stranded)cloud.visit('drive');
  if(sim.events.length)toast(sim.events.shift()!);if(t>saveAt+4000){persist();saveAt=t}}else if(opened)sim.speed*=Math.exp(-dt*4);
  const warning=!sim.stranded&&(sim.offRoadTime>0||sim.now-sim.lastImpact<3.6);
+ if(countEnabled&&presence.optedIn&&t>lastUI+120)
+   void presence.tick(t,running&&!opened&&!document.hidden&&!sim.stranded);
  offers.tick(!running||opened||warning);
  view.draw(sim,dt);if(gain&&osc&&audio){gain.gain.setTargetAtTime(running&&!muted&&!opened?.016+Math.abs(sim.speed)*.0018:0,audio.currentTime,.1);osc.frequency.setTargetAtTime([42,36,29,53][sim.stats.car]+Math.abs(sim.speed)*4,audio.currentTime,.08)}if(t>lastUI+120){update();lastUI=t}if(t>toastUntil)$('dialog').classList.remove('visible');frames++;if(t-fpsAt>=1000){fps=frames*1000/(t-fpsAt);frames=0;fpsAt=t;if(t>4000&&fps<24&&view.renderer.getPixelRatio()>.72){view.renderer.setPixelRatio(.7);view.resize()}}requestAnimationFrame(frame)}
  addEventListener('pagehide',()=>persist());update();requestAnimationFrame(frame);
