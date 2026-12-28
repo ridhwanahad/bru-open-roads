@@ -3,6 +3,8 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - '.env.pages'
+      - '.github/workflows/deploy.yml'
       - 'src/**'
       - 'tests/**'
       - 'supabase/**'
@@ -15,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [resume, controls, delivery, cloud, roadside, bookings, pickups]
+        suite: [resume, controls, delivery, cloud, roadside, bookings, pickups, presence]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -29,6 +31,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
+      - if: matrix.suite == 'presence'
+        run: npm run build -- --mode pages
       - if: matrix.suite == 'cloud'
         run: npm run build
         env:
@@ -51,6 +55,7 @@ jobs:
             controls) node tests/mobile-stick.cjs; node tests/welcome.cjs ;;
             delivery) node tests/playtest.cjs ;;
             cloud) node tests/cloud.cjs ;;
+            presence) node tests/guest-count.cjs ;;
             roadside) node tests/roadside.cjs ;;
             pickups) node tests/pickups.cjs ;;
             bookings) node tests/bookings.cjs; BOOKING_LANDSCAPE=1 node tests/bookings.cjs ;;

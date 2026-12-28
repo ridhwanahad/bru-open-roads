@@ -4,7 +4,7 @@ create role authenticated;
 create schema auth;
 create table auth.users(id uuid primary key,email_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable as
-$$select current_setting('request.jwt.claim.sub',true)::uuid$$;
+$$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 insert into auth.users values
  ('00000000-0000-0000-0000-000000000001',now()),
  ('00000000-0000-0000-0000-000000000002',now()),
@@ -86,12 +86,23 @@ reset role;
 do $$
 begin
   assert not has_schema_privilege('anon','bru_private','usage');
+  assert not has_function_privilege('authenticated','public.bru_ping(integer)','execute');
+  assert not has_function_privilege('anon','bru_private.driver(text,jsonb)','execute');
+  assert not exists (select 1 from pg_proc where pronamespace='public'::regnamespace
+                     and proname in ('bru_driver','bru_ping') and prosecdef);
   assert not has_table_privilege('anon','bru_private.presence','select');
   assert not has_table_privilege('anon','bru_private.presence','insert');
   assert not has_table_privilege('authenticated','bru_private.live_sessions','select');
   assert not has_table_privilege('anon','bru_private.live_sessions','select');
 end $$;
 set role anon;
+do $$
+begin
+  perform public.bru_ping(321);
+  assert false;
+exception when insufficient_privilege then null;
+end $$;
+reset request.jwt.claim.sub;
 do $$
 begin
   perform public.bru_ping(321);

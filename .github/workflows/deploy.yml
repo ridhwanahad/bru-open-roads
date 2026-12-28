@@ -23,12 +23,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
-      - run: npm run build
-        env:
-          VITE_BRU_SUPABASE_URL: ${{ vars.BRU_SUPABASE_URL }}
-          VITE_BRU_PRESENCE: ${{ vars.BRU_PRESENCE }}
-          VITE_BRU_ACCOUNTS: ${{ vars.BRU_ACCOUNTS }}
-          VITE_BRU_PUBLISHABLE_KEY: ${{ vars.BRU_PUBLISHABLE_KEY }}
+      - run: npm run build -- --mode pages
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

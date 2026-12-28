@@ -9,9 +9,12 @@ create unlogged table bru_private.presence (
 alter table bru_private.presence enable row level security;
 revoke all on bru_private.presence from public, anon, authenticated;
 
-create function public.bru_ping(slot_id integer)
+create function bru_private.ping(slot_id integer)
 returns void language plpgsql security definer set search_path='' as $$
 begin
+  if auth.uid() is not null then
+    raise exception 'Anonymous reports only' using errcode='42501';
+  end if;
   if slot_id is null or slot_id not between 0 and 65535 then
     raise exception 'Invalid slot' using errcode='22023';
   end if;
@@ -20,6 +23,14 @@ begin
   on conflict (slot) do update set seen_at=excluded.seen_at
     where current_slot.seen_at <= excluded.seen_at - interval '15 seconds';
 end $$;
+revoke all on function bru_private.ping(integer) from public, anon, authenticated;
+grant execute on function bru_private.ping(integer) to anon;
+
+create function public.bru_ping(slot_id integer)
+returns void language sql security invoker set search_path=''
+begin atomic
+  select bru_private.ping(slot_id);
+end;
 revoke all on function public.bru_ping(integer) from public, anon, authenticated;
 grant execute on function public.bru_ping(integer) to anon;
 
