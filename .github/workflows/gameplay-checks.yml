@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [resume, controls, delivery, cloud]
+        suite: [resume, controls, delivery, cloud, roadside]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -50,6 +50,7 @@ jobs:
             controls) node tests/mobile-stick.cjs; node tests/welcome.cjs ;;
             delivery) node tests/playtest.cjs ;;
             cloud) node tests/cloud.cjs ;;
+            roadside) node tests/roadside.cjs ;;
           esac
       - uses: actions/upload-artifact@v4
         if: always()

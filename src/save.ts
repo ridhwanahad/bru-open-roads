@@ -27,7 +27,7 @@ export type Preferences={lesson:number,lang:string,muted:boolean};
 export function checkpoint(sim:Simulation,prefs:Preferences){
   const {active,p,heading,weather,weatherClock,cleanJob,beeps}=sim;
   return {...structuredClone(sim.stats),savedAt:Date.now(),drive:{
-    version:1,p:[...p] as Point,heading,weather,weatherClock,...prefs,
+    version:1,destination:sim.destination,incident:sim.incident,offRoadTime:sim.offRoadTime,p:[...p] as Point,heading,weather,weatherClock,...prefs,
     mission:active?{job:{...active},phase:sim.phase,beeps,cleanJob,
       from:sim.net.data.stops[active.from].name,to:sim.net.data.stops[active.to].name,
       elapsed:sim.now-sim.lastJobTime,chat:sim.chatAt===Infinity?null:Math.max(0,sim.chatAt-sim.now)}:null
@@ -44,7 +44,9 @@ export function restore(sim:Simulation,s:Stored){
      !bounded(Math.abs(d.p[0]),588)||!bounded(Math.abs(d.p[1]),738)||
      !d.p.every(Number.isFinite)||!Number.isFinite(d.heading))return null;
   const road=sim.net.nearestRoad(d.p);
-  if(road.d>38||sim.net.blocked(d.p)||(sim.net.onWater(d.p)&&road.d>road.w*.57+.7))return null;
+  const water=sim.net.inOpenWater(d.p,road);
+  if(road.d>38||sim.net.blocked(d.p)||water&&d.incident!=='water')return null;
+  if(d.incident==='water'&&!water)return null;
   const m=d.mission;
   if(m){
     const j:Job=m.job,stops=sim.net.data.stops;
@@ -59,9 +61,15 @@ export function restore(sim:Simulation,s:Stored){
     sim.chatAt=m.chat!==null&&bounded(m.chat,12)?sim.now+m.chat:Infinity;
     sim.target=sim.stopNode(m.phase==='pickup'?j.from:j.to);
   }
+  sim.incident=water?'water':d.incident==='grass'?'grass':null;
+  sim.offRoadTime=bounded(d.offRoadTime,2)?d.offRoadTime:0;
+  sim.incidentAge=sim.incident?2:0;
   sim.p=[...d.p];sim.heading=d.heading;sim.speed=0;sim.steerInput=0;
   sim.weather=d.weather==='rain'?'rain':'clear';
   sim.weatherClock=bounded(d.weatherClock,95)?d.weatherClock:0;
+  if(!m&&d.destination!==null&&Number.isInteger(d.destination)&&sim.net.data.stops[d.destination]){
+    sim.destination=d.destination;sim.target=sim.stopNode(d.destination);
+  }
   sim.refreshRoute();
   return {lesson:Number.isInteger(d.lesson)&&bounded(d.lesson,4)?d.lesson:0,
     lang:['bn','ms','en'].includes(d.lang)?d.lang:'bn',muted:d.muted===true};

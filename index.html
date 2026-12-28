@@ -1,7 +1,7 @@
 <!doctype html><html lang="ms"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><meta name="theme-color" content="#102b31"/><title>BRU: Open Roads</title></head>
-<body><dialog id="atlas"><button id="dismiss">✕</button><strong id="trip"></strong><canvas id="overview" width="900" height="990"></canvas><small>N ↑ · ▲ Kereta · ● Stop · © OpenStreetMap contributors</small></dialog><canvas id="world" aria-label="3D driving world"></canvas><div id="hud">
-<header><div class="brand"><span class="flag">BRU</span><span>OPEN<br>ROADS</span><small>BSB · EARLY ACCESS 0.5.1</small></div><div class="topinfo"><strong id="time">08:00</strong><span id="weather">☀ CERAH</span><span id="cash">$100.00</span><button id="phone" aria-label="Buka telefon">▦ <span>Telefon</span></button></div></header>
-<div id="objective"><span class="eyebrow" id="label">FREE ROAM</span><strong id="mission">Selamat datang ke Bandar!</strong><small id="hint">Cari job dalam telefon kita.</small><button hidden id="skip">Skip</button><button id="assist">GPS bantuan: OFF</button></div>
+<body><dialog id="atlas"><button id="dismiss">✕</button><strong id="trip"></strong><select id="waypoint" aria-label="Free roam destination"><option value="">Free roam · No destination</option></select><canvas id="overview" width="900" height="990"></canvas><small>N ↑ · ▲ Kereta · ● Stop · © OpenStreetMap contributors</small></dialog><canvas id="world" aria-label="3D driving world"></canvas><div id="hud">
+<header><div class="brand"><span class="flag">BRU</span><span>OPEN<br>ROADS</span><small>BSB · EARLY ACCESS 0.6.0</small></div><div class="topinfo"><strong id="time">08:00</strong><span id="weather">☀ CERAH</span><span id="cash">$100.00</span><button id="phone" aria-label="Buka telefon">▦ <span>Telefon</span></button></div></header>
+<div id="objective"><span class="eyebrow" id="label">FREE ROAM</span><strong id="mission">Selamat datang ke Bandar!</strong><small id="hint">Cari job dalam telefon kita.</small><span id="turnCue" hidden></span><button hidden id="skip">Skip</button><button id="assist">GPS bantuan: OFF</button></div>
 <div id="mapbox"><button id="expand" aria-label="Open district map (M)"><canvas id="map" width="500" height="430"></canvas><b>⤢</b></button><div><small id="road">Bandar Seri Begawan</small><span>N ↑</span></div></div>
 <div id="dialog" role="status"></div>
 <div id="cluster"><div class="speed"><strong id="speed">0</strong><span id="gear-label">KM/J</span></div><div><div class="gauge"><span>MINYAK</span><i><b id="fuel"></b></i><span id="fuelval">100%</span></div><div class="gauge"><span>KONDISI</span><i><b id="condition"></b></i><span id="condval">100%</span></div></div></div>
@@ -14,7 +14,28 @@
 <div id="controls">WASD / ↑←↓→ · SPACE brek · E ambil/hantar · P telefon · C kamera</div><div id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener">DEM Copernicus / Open-Meteo</a> · Skala 0.70</div>
 </div>
 <aside id="drawer" hidden><div class="drawerhead"><div><span class="eyebrow">BRU MOBILE</span><h2>Telefon kita</h2></div><button id="close">✕</button></div><nav id="tabs"><button data-tab="jobs">Job</button><button data-tab="garage">Garaj</button><button data-tab="company">Syarikat</button><button data-tab="career">Career</button><button data-tab="settings">Tetapan</button></nav><div id="panel"></div></aside>
-<div id="intro"><div class="intro-card"><div class="stamp">DARUSSALAM · 0.5.1</div><h1>BRU<span>:</span><br>OPEN ROADS</h1><p>Jalan sendiri. Cari rezeki. Kenali Bandar.</p><div class="intro-stats"><span>01 <b>Bandar</b></span><span>04 <b>Perkhidmatan</b></span><span>∞ <b>Free Roam</b></span></div><section id="welcome">
+<dialog id="roadside" aria-labelledby="incidentTitle">
+  <div class="rescue-inner">
+    <div class="incident-banner">
+      <strong id="incidentTitle"></strong>
+      <span id="quip"></span>
+    </div>
+    <section class="rescue-phone">
+      <div class="dispatch">
+        <svg viewBox="0 0 80 48" width="62" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M6 35V22l9-10h15v16h42v7zM8 21h14v-8M35 26 57 6h14v5H60L47 27M69 11v7q6 7-3 7"/>
+          <g fill="#102c32"><circle cx="18" cy="36" r="6"/><circle cx="58" cy="36" r="6"/></g>
+          <path stroke="#f0c356" d="M25 6h4M28 2v1"/>
+        </svg>
+        <div><small>BRU · ROADSIDE</small><b id="rescueTitle"></b></div>
+      </div>
+      <p id="rescueInfo"></p>
+      <button id="rescueAction" type="button"></button>
+      <div id="dispatchProgress" hidden><i></i></div>
+    </section>
+  </div>
+</dialog>
+<div id="intro"><div class="intro-card"><div class="stamp">DARUSSALAM · 0.6.0</div><h1>BRU<span>:</span><br>OPEN ROADS</h1><p>Jalan sendiri. Cari rezeki. Kenali Bandar.</p><div class="intro-stats"><span>01 <b>Bandar</b></span><span>04 <b>Perkhidmatan</b></span><span>∞ <b>Free Roam</b></span></div><section id="welcome">
 <div class="guidebrand"><strong>BRU<span>:</span> OPEN ROADS</strong><span class="eyebrow">FIRST DRIVE</span></div>
 <div class="guidehello"><div id="host"></div><div><h2>Welcome to Bandar</h2><b>Amin · Bah, jalan tah!</b></div></div>
 <p><b>01 &nbsp; Drive</b> Left stick steers. Right stick up to go, down to reverse. Tap BREK to stop.</p>
