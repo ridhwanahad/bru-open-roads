@@ -27,7 +27,7 @@ export type Preferences={lesson:number,lang:string,muted:boolean};
 export function checkpoint(sim:Simulation,prefs:Preferences){
   const {active,p,heading,weather,weatherClock,cleanJob,beeps}=sim;
   return {...structuredClone(sim.stats),savedAt:Date.now(),drive:{
-    version:1,destination:sim.destination,incident:sim.incident,offRoadTime:sim.offRoadTime,p:[...p] as Point,heading,weather,weatherClock,...prefs,
+    version:1,online:sim.bookings.online,destination:sim.destination,incident:sim.incident,offRoadTime:sim.offRoadTime,p:[...p] as Point,heading,weather,weatherClock,...prefs,
     mission:active?{job:{...active},phase:sim.phase,beeps,cleanJob,
       from:sim.net.data.stops[active.from].name,to:sim.net.data.stops[active.to].name,
       elapsed:sim.now-sim.lastJobTime,chat:sim.chatAt===Infinity?null:Math.max(0,sim.chatAt-sim.now)}:null
@@ -61,6 +61,7 @@ export function restore(sim:Simulation,s:Stored){
     sim.chatAt=m.chat!==null&&bounded(m.chat,12)?sim.now+m.chat:Infinity;
     sim.target=sim.stopNode(m.phase==='pickup'?j.from:j.to);
   }
+  sim.bookings.setOnline(d.online!==false);
   sim.incident=water?'water':d.incident==='grass'?'grass':null;
   sim.offRoadTime=bounded(d.offRoadTime,2)?d.offRoadTime:0;
   sim.incidentAge=sim.incident?2:0;

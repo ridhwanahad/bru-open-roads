@@ -1,3 +1,4 @@
+import {bookingCard} from './bookingCard.ts';
 import {nextTurn} from './navigation.ts';
 import {nightLevel} from './lighting.ts';
 import {portrait} from './residents.ts';
@@ -18,7 +19,13 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  let running=false,opened=false,tab='jobs',assisted=false,muted=resume?.muted??false,lang=resume?.lang??'bn',toastUntil=0;let keys=new Set<string>();let mobileInput=false;let last=performance.now(),lastUI=0,saveAt=0,fps=0,frames=0,fpsAt=performance.now();let audio:AudioContext|null=null,osc:OscillatorNode|null=null,gain:GainNode|null=null;
  const tr=(bn:string,en:string,ms?:string)=>lang==='en'?en:lang==='ms'?(ms??bn):bn;
  function audioStart(){try{if(!audio){audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();let lp=audio.createBiquadFilter();lp.type='lowpass';lp.frequency.value=180;osc.type='sawtooth';osc.frequency.value=38;gain.gain.value=0;osc.connect(lp);lp.connect(gain);gain.connect(audio.destination);osc.start()}audio.resume()}catch{}}
- function chime(){if(!audio||muted)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=620;o.type='sine';g.gain.setValueAtTime(.07,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.27);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.28)}
+ function chime(frequency=620,delay=0){
+   if(!audio||muted)return;
+   const o=audio.createOscillator(),g=audio.createGain(),at=audio.currentTime+delay;
+   o.frequency.value=frequency;o.type='sine';
+   g.gain.setValueAtTime(.07,at);g.gain.exponentialRampToValueAtTime(.001,at+.27);
+   o.connect(g);g.connect(audio.destination);o.start(at);o.stop(at+.28);
+ }
  function toast(s:string){
    const [name,...lines]=s.split(' · ');
    const customer=Object.hasOwn(customers,name)&&lines.length>0;
@@ -67,6 +74,30 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
      if(!ok&&!warned){warned=true;toast('Storage unavailable · progress may be lost')}
    });
  }
+ const offers=bookingCard(sim,tr,()=>{
+   if(muted)return;
+   chime(880);chime(880,.16);
+   navigator.vibrate?.(45);
+ },acceptJob);
+ function acceptJob(id:number){
+   if(!sim.choose(id))return;
+   assisted=false;
+   offers.pause();
+   if(opened)close();
+   persist();update();
+ }
+ function availability(panel:HTMLElement){
+   const toggle=document.createElement('button');
+   toggle.id='availability';
+   toggle.setAttribute('role','switch');
+   toggle.setAttribute('aria-label',tr('Tempahan masuk','Incoming bookings'));
+   function paint(){
+     toggle.setAttribute('aria-checked',String(sim.bookings.online));
+     toggle.textContent=tr('Tempahan masuk','Incoming bookings')+' · '+(sim.bookings.online?'Online':'Offline');
+   }
+   toggle.onclick=()=>{sim.bookings.setOnline(!sim.bookings.online);paint();persist()};
+   paint();panel.prepend(toggle);
+ }
  const lessons=['Maju · W / ↑ / right stick up','Steer · A or D / left stick','Undur · S / ↓ / right stick down','Brek · hold Space / BREK','Telefon · P / ▦ → Job → Terima'];
  function finishGuide(){
    sim.stats.guided=true;
@@ -102,8 +133,8 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
      if(sim.stats.fuel<=0){toast('Telefon → Garaj · Isi minyak');return}
    }
    if(sim.target===null){showMap();return}assisted=!assisted;update()}
- function open(){persist();opened=true;$('drawer').hidden=false;resetInput();panel()}
- function close(){opened=false;view.showroom=false;document.body.classList.remove('showroom');$('drawer').hidden=true;resetInput()}
+ function open(){offers.pause();persist();opened=true;$('drawer').hidden=false;resetInput();panel()}
+ function close(){offers.resetClock();opened=false;view.showroom=false;document.body.classList.remove('showroom');$('drawer').hidden=true;resetInput()}
  function toggle(){opened?close():open()}
  function welcome(show:boolean){
    $('welcome').hidden=!show;
@@ -137,7 +168,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  $('freeDrive').onclick=()=>{finishGuide();welcome(false);$('start').click()};
  $('start').onclick=()=>{
    if(!$('welcome').hidden){lesson=0;sim.stats.guided=false;persist()}
-   running=true;persist();view.beginDrive();$('intro').hidden=true;audioStart();toast('Assalamualaikum! Bah, jalan tah.');update()}
+   running=true;offers.resetClock();persist();view.beginDrive();$('intro').hidden=true;audioStart();toast('Assalamualaikum! Bah, jalan tah.');update()}
  $('phone').onclick=toggle;$('close').onclick=close;$('cam').onclick=()=>view.toggleCamera();$('action').onclick=doAction;$('assist').onclick=setAssist;
  $('recover').onclick=()=>{if(!sim.recover()){toast('Off road · return or call for a tow');return}persist();view.beginDrive();toast(tr('Kereta dipulihkan ke jalan.','Recovered to road.'));};
  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab!;panel()});
@@ -155,8 +186,11 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
    p.innerHTML=profile(sim.stats)+'<section class="job paneltext" id="cloud"></section>';
    cloud.mount($('cloud'));
    $('replay').onclick=()=>{lesson=0;sim.stats.guided=false;tab='jobs';close();update();persist()};
- }else if(tab==='jobs'){p.innerHTML=sim.active?'<div class="job">'+portrait(sim.active.person)+'<span class="eyebrow">JOB AKTIF</span><h3>BRU '+sim.active.service+'</h3><p>'+sim.active.person+' · '+customers[sim.active.person].trait+'</p><p>'+safe(data.stops[sim.active.from].name)+' → '+safe(data.stops[sim.active.to].name)+'</p><p>'+tr('Memandu ke penanda hijau, berhenti, kemudian tekan E.','Drive to the green marker, stop, then press E.')+'</p><button class="primary" id="resume">'+tr('Sambung memandu','Resume driving')+'</button></div>':sim.jobs.map(j=>'<div class="job offer">'+portrait(j.person)+'<div class="head"><span>BRU '+j.service+'</span><span>BND '+j.pay.toFixed(2)+'</span></div><h3>'+safe(j.person)+' · '+safe(j.detail)+'</h3><p class="voice">'+customers[j.person].trait+' · “'+safe(customers[j.person].request)+'”</p><p>'+safe(data.stops[j.from].name)+' → '+safe(data.stops[j.to].name)+'</p><div class="row"><button class="primary" data-accept="'+j.id+'">'+tr('Terima','Accept')+'</button><button data-decline="'+j.id+'">'+tr('Tolak','Decline')+'</button></div></div>').join('');if(!sim.stats.guided&&!sim.active)p.insertAdjacentHTML('afterbegin','<p>Tap Terima to accept a job. Use GPS to reach the green marker.</p>');
- p.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(b=>b.onclick=()=>{if(sim.choose(Number(b.dataset.accept))){assisted=false;persist();close();update()}});p.querySelectorAll<HTMLButtonElement>('[data-decline]').forEach(b=>b.onclick=()=>{sim.decline(Number(b.dataset.decline));panel()});p.querySelector<HTMLButtonElement>('#resume')?.addEventListener('click',close)}
+ }else if(tab==='jobs'){
+ if(!sim.active)sim.jobs.forEach(j=>sim.quote(j));
+ p.innerHTML=sim.active?'<div class="job">'+portrait(sim.active.person)+'<span class="eyebrow">JOB AKTIF</span><h3>BRU '+sim.active.service+'</h3><p>'+sim.active.person+' · '+customers[sim.active.person].trait+'</p><p>'+safe(data.stops[sim.active.from].name)+' → '+safe(data.stops[sim.active.to].name)+'</p><p>'+tr('Memandu ke penanda hijau, berhenti, kemudian tekan E.','Drive to the green marker, stop, then press E.')+'</p><button class="primary" id="resume">'+tr('Sambung memandu','Resume driving')+'</button></div>':sim.jobs.map(j=>'<div class="job offer">'+portrait(j.person)+'<div class="head"><span>BRU '+j.service+'</span><span>BND '+j.pay.toFixed(2)+(j.bonus?' (+'+j.bonus+'%)':'')+'</span></div><h3>'+safe(j.person)+' · '+safe(j.detail)+'</h3><p class="voice">'+customers[j.person].trait+' · “'+safe(customers[j.person].request)+'”</p><p>'+safe(data.stops[j.from].name)+' → '+safe(data.stops[j.to].name)+'</p><div class="row"><button class="primary" data-accept="'+j.id+'">'+tr('Terima','Accept')+'</button><button data-decline="'+j.id+'">'+tr('Tolak','Decline')+'</button></div></div>').join('');if(!sim.stats.guided&&!sim.active)p.insertAdjacentHTML('afterbegin','<p>Tap Terima to accept a job. Use GPS to reach the green marker.</p>');
+ availability(p);
+ p.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(b=>b.onclick=()=>acceptJob(Number(b.dataset.accept)));p.querySelectorAll<HTMLButtonElement>('[data-decline]').forEach(b=>b.onclick=()=>{sim.decline(Number(b.dataset.decline));panel()});p.querySelector<HTMLButtonElement>('#resume')?.addEventListener('click',close)}
  else if(tab==='garage'){
    const s=sim.stats;
    const names=['Factory','Honey','Cherry','Jade','Sky','Plum','Pearl','Ink'];
@@ -200,7 +234,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  };
  function showMap(){
    if(!running||opened)return;
-   opened=true;resetInput();
+   offers.pause();opened=true;resetInput();
    drawMap($<HTMLCanvasElement>('overview'),true);
    waypoint.hidden=!!sim.active;
    waypoint.value=sim.destination===null?'':String(sim.destination);
@@ -209,7 +243,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  }
  $('expand').onclick=showMap;
  $('dismiss').onclick=()=>atlas.close();
- atlas.onclose=()=>{opened=false;resetInput()};
+ atlas.onclose=()=>{offers.resetClock();opened=false;resetInput()};
  const roadside=$<HTMLDialogElement>('roadside');
  const call=$<HTMLButtonElement>('rescueAction');
  let dispatching=false;
@@ -253,6 +287,7 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  function guidance(){
    const cue=$('turnCue');
    cue.hidden=true;
+   $('mapTurn').hidden=true;
    if(sim.target===null||sim.stranded||!$('action').hidden)return;
    if(sim.destination!==null){
      $('label').textContent='FREE ROAM · GPS';
@@ -266,8 +301,10 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
      turn.direction==='left'?tr('Belok kiri','Turn left'):
      turn.direction==='right'?tr('Belok kanan','Turn right'):tr('Terus','Straight');
    cue.textContent=label+' · '+(turn.metres<5?tr('sekarang','now'):turn.metres+' m');
+   $('mapTurn').textContent=cue.textContent;
+   $('mapTurn').hidden=false;
  }
- function update(){let h=Math.floor(sim.stats.time/60),m=Math.floor(sim.stats.time%60);$('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('weather').textContent=sim.weather==='rain'?tr('☂ HUJAN','☂ RAIN'):tr('☀ CERAH','☀ CLEAR');$('cash').textContent='$'+sim.stats.cash.toFixed(2);$('speed').textContent=String(Math.round(Math.abs(sim.speed)*3.6));$('gear-label').textContent=(sim.speed<-.25?'R · ':'')+'KM/J';$('fuel').style.width=sim.stats.fuel+'%';$('condition').style.width=sim.stats.condition+'%';$('fuelval').textContent=Math.round(sim.stats.fuel)+'%';$('condval').textContent=Math.round(sim.stats.condition)+'%';$('road').textContent=net.nearestRoad(sim.p).name||'Bandar Seri Begawan';$('assist').classList.toggle('on',assisted);$('assist').textContent='GPS bantuan: '+(assisted?'ON':'OFF');$('phone').innerHTML='▦ <span>'+tr('Telefon','Phone')+'</span>';if(sim.active&&sim.target!==null){const d=distance(sim.p,data.nodes[sim.target]);$('label').textContent='BRU '+sim.active.service.toUpperCase()+' · BND '+sim.active.pay+cloud.badge;$('mission').textContent=(sim.phase==='pickup'?tr('Ambil · ','Pick up · ','Ambil · '):tr('Hantar · ','Drop off · '))+data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name;$('hint').textContent=tr('Penanda GPS','GPS marker')+' · '+(sim.route.length?routeMetres(sim):Math.round(d/data.metadata.scale))+' m';$('action').hidden=d>12||Math.abs(sim.speed)>4;$('action').textContent=sim.phase==='pickup'?tr('Ambil [E]','Pick up [E]'):tr('Hantar [E]','Drop off [E]')}else{$('label').textContent='FREE ROAM · BSB';$('mission').textContent=tr('Selamat datang ke Bandar!','Welcome to Bandar!');$('hint').textContent=tr('Cari job dalam telefon kita.','Open your phone to find jobs.');$('action').hidden=true}guide();
+ function update(){let h=Math.floor(sim.stats.time/60),m=Math.floor(sim.stats.time%60);$('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');$('weather').textContent=sim.weather==='rain'?tr('☂ HUJAN','☂ RAIN'):tr('☀ CERAH','☀ CLEAR');$('cash').textContent='$'+sim.stats.cash.toFixed(2);$('speed').textContent=String(Math.round(Math.abs(sim.speed)*3.6));$('gear-label').textContent=(sim.speed<-.25?'R · ':'')+'KM/J';$('fuel').style.width=sim.stats.fuel+'%';$('condition').style.width=sim.stats.condition+'%';$('fuelval').textContent=Math.round(sim.stats.fuel)+'%';$('condval').textContent=Math.round(sim.stats.condition)+'%';$('road').textContent=net.nearestRoad(sim.p).name||'Bandar Seri Begawan';$('assist').classList.toggle('on',assisted);$('assist').textContent='GPS bantuan: '+(assisted?'ON':'OFF');$('phone').innerHTML='▦ <span>'+tr('Telefon','Phone')+'</span>';if(sim.active&&sim.target!==null){const d=distance(sim.p,data.nodes[sim.target]);$('label').textContent='BRU '+sim.active.service.toUpperCase()+' · BND '+sim.active.pay+cloud.badge;$('mission').textContent=(sim.phase==='pickup'?tr('Ambil · ','Pick up · ','Ambil · '):tr('Hantar · ','Drop off · '))+data.stops[sim.phase==='pickup'?sim.active.from:sim.active.to].name;$('hint').textContent=tr('Penanda GPS','GPS marker')+' · '+(sim.route.length?routeMetres(sim):Math.round(d/data.metadata.scale))+' m';$('action').hidden=d>12||Math.abs(sim.speed)>4;$('action').textContent=sim.phase==='pickup'?tr('Ambil [E]','Pick up [E]'):tr('Hantar [E]','Drop off [E]')}else{$('label').textContent='FREE ROAM · BSB';$('mission').textContent=tr('Selamat datang ke Bandar!','Welcome to Bandar!');$('hint').textContent=(sim.bookings.online?tr('Online · Menunggu tempahan','Online · Waiting for bookings'):tr('Offline · Telefon → Job','Offline · Phone → Jobs'));$('action').hidden=true}guide();
    $('horn').classList.toggle('bonus',!!sim.atPickup&&!sim.tipReady);
    if(sim.active&&sim.atPickup){
      const total=greetings[sim.active.person][0];
@@ -287,7 +324,10 @@ async function boot(){const r=await fetch(import.meta.env.BASE_URL+'data/bsb.jso
  if(sim.target===null&&assisted){assisted=false;persist()}
  if(sim.stats.condition!==health||sim.stranded!==disabled){update();persist()}
  if(!sim.stranded)cloud.visit('drive');
- if(sim.events.length)toast(sim.events.shift()!);if(t>saveAt+4000){persist();saveAt=t}}else if(opened)sim.speed*=Math.exp(-dt*4);view.draw(sim,dt);if(gain&&osc&&audio){gain.gain.setTargetAtTime(running&&!muted&&!opened?.016+Math.abs(sim.speed)*.0018:0,audio.currentTime,.1);osc.frequency.setTargetAtTime([42,36,29,53][sim.stats.car]+Math.abs(sim.speed)*4,audio.currentTime,.08)}if(t>lastUI+120){update();lastUI=t}if(t>toastUntil)$('dialog').classList.remove('visible');frames++;if(t-fpsAt>=1000){fps=frames*1000/(t-fpsAt);frames=0;fpsAt=t;if(t>4000&&fps<24&&view.renderer.getPixelRatio()>.72){view.renderer.setPixelRatio(.7);view.resize()}}requestAnimationFrame(frame)}
+ if(sim.events.length)toast(sim.events.shift()!);if(t>saveAt+4000){persist();saveAt=t}}else if(opened)sim.speed*=Math.exp(-dt*4);
+ const warning=!sim.stranded&&(sim.offRoadTime>0||sim.now-sim.lastImpact<3.6);
+ offers.tick(!running||opened||warning);
+ view.draw(sim,dt);if(gain&&osc&&audio){gain.gain.setTargetAtTime(running&&!muted&&!opened?.016+Math.abs(sim.speed)*.0018:0,audio.currentTime,.1);osc.frequency.setTargetAtTime([42,36,29,53][sim.stats.car]+Math.abs(sim.speed)*4,audio.currentTime,.08)}if(t>lastUI+120){update();lastUI=t}if(t>toastUntil)$('dialog').classList.remove('visible');frames++;if(t-fpsAt>=1000){fps=frames*1000/(t-fpsAt);frames=0;fpsAt=t;if(t>4000&&fps<24&&view.renderer.getPixelRatio()>.72){view.renderer.setPixelRatio(.7);view.resize()}}requestAnimationFrame(frame)}
  addEventListener('pagehide',()=>persist());update();requestAnimationFrame(frame);
  // Read-only diagnostic surface used by QA; no save or state mutation functions.
  Object.defineProperty(window,'bruDiagnostics',{get:()=>({fps,condition:sim.stats.condition,incident:sim.incident,assisted,car:sim.stats.car,paint:sim.stats.paint,duck:sim.stats.duck,beeps:sim.beeps,tips:sim.stats.tips,calls:view.drawCalls,triangles:view.triangles,position:sim.p.slice(),speed:sim.speed,completed:sim.stats.completed,cash:sim.stats.cash,phase:sim.phase,active:sim.active?.service,target:sim.target!==null?data.nodes[sim.target]:null,roadCount:data.roads.length,buildings:data.buildings.length,steering:stickSteer.value,throttle:stickDrive.value,heading:sim.heading,cameraYaw:view.cameraYaw,worldReady:true})});

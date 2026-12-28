@@ -1,5 +1,5 @@
 # BRU: Open Roads
-**Early access 0.6.0 | Bandar Seri Begawan**
+**Early access 0.7.0 | Bandar Seri Begawan**
 
 An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. Guest driving requires no paid service, external API or real-money purchase.
 
@@ -114,3 +114,15 @@ Dispatch uses a short timed screen. There is no animated tow vehicle. Off-road d
 [GPS](docs/v0.6/navigation-turn.png) · [Grass tow](docs/v0.6/grass.png) · [Water recovery](docs/v0.6/sunk.png) · [Repair](docs/v0.6/breakdown.png)
 
 Run `node tests/roadside.cjs` against the production preview on port 4174 for the mobile Chromium scenario. This uses a disposable guest save with known starting positions, keyboard acceleration and touch interactions. The simulation suite covers all 20 ordered stop pairs, collision damage, bridge crossings and low-balance recovery.
+
+### v0.7.0 · Incoming bookings
+
+After completing or skipping the guide, drive freely for eight seconds to get the first booking. Ride, food, express document and parcel requests rotate. Tap **Terima** (Y) for a pickup route or **Tolak** (N) to decline. GPS assistance stays optional. The 15-second timer pauses in the phone, on the map and while the page is hidden. A declined or missed offer costs no cash, rating or XP. Requests wait 30 seconds after an offer closes or a job ends. No interruptions during jobs, recovery or the tutorial.
+
+**Telefon → Job → Tempahan masuk** switches requests on or off. Offline drivers can still select phone jobs. The choice and accepted jobs survive a reload. Unanswered popups expire on reload. These are simulated in-game requests and use no external notification service. The two short tones and optional 45 ms vibration respect mute. Browser support for vibration varies.
+
+Customer stars are fictional profile details. Distance follows the pickup-to-drop-off route, with an estimate at 30 km/h excluding travel to pickup. Regular jobs pay a 20% premium from 07:00 to 09:00 and 17:00 to 19:00 in game time, plus 15% in rain. Premiums add together before rounding to whole BND. The offer holds its price through acceptance and delivery. Ranked runs keep their original fare.
+
+Run `node tests/bookings.cjs` with the preview on port 4174. The test uses touch-enabled Chromium to check card placement, declining, offline persistence, manual jobs, accepting, GPS and pickup. Repeat with `BOOKING_LANDSCAPE=1` to check timeout, a rainy food request, short landscape screens and keyboard acceptance.
+
+[Ride request](docs/v0.7/booking-ride.png) · [Rainy food booking](docs/v0.7/booking-food.png) · [Small screen](docs/v0.7/booking-small.png) · [Offline mode](docs/v0.7/booking-offline.png)

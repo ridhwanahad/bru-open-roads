@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [resume, controls, delivery, cloud, roadside]
+        suite: [resume, controls, delivery, cloud, roadside, bookings]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -51,6 +51,7 @@ jobs:
             delivery) node tests/playtest.cjs ;;
             cloud) node tests/cloud.cjs ;;
             roadside) node tests/roadside.cjs ;;
+            bookings) node tests/bookings.cjs; BOOKING_LANDSCAPE=1 node tests/bookings.cjs ;;
           esac
       - uses: actions/upload-artifact@v4
         if: always()

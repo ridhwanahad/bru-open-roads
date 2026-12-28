@@ -1,8 +1,24 @@
 <!doctype html><html lang="ms"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><meta name="theme-color" content="#102b31"/><title>BRU: Open Roads</title></head>
 <body><dialog id="atlas"><button id="dismiss">✕</button><strong id="trip"></strong><select id="waypoint" aria-label="Free roam destination"><option value="">Free roam · No destination</option></select><canvas id="overview" width="900" height="990"></canvas><small>N ↑ · ▲ Kereta · ● Stop · © OpenStreetMap contributors</small></dialog><canvas id="world" aria-label="3D driving world"></canvas><div id="hud">
-<header><div class="brand"><span class="flag">BRU</span><span>OPEN<br>ROADS</span><small>BSB · EARLY ACCESS 0.6.0</small></div><div class="topinfo"><strong id="time">08:00</strong><span id="weather">☀ CERAH</span><span id="cash">$100.00</span><button id="phone" aria-label="Buka telefon">▦ <span>Telefon</span></button></div></header>
+<header><div class="brand"><span class="flag">BRU</span><span>OPEN<br>ROADS</span><small>BSB · EARLY ACCESS 0.7.0</small></div><div class="topinfo"><strong id="time">08:00</strong><span id="weather">☀ CERAH</span><span id="cash">$100.00</span><button id="phone" aria-label="Buka telefon">▦ <span>Telefon</span></button></div></header>
 <div id="objective"><span class="eyebrow" id="label">FREE ROAM</span><strong id="mission">Selamat datang ke Bandar!</strong><small id="hint">Cari job dalam telefon kita.</small><span id="turnCue" hidden></span><button hidden id="skip">Skip</button><button id="assist">GPS bantuan: OFF</button></div>
-<div id="mapbox"><button id="expand" aria-label="Open district map (M)"><canvas id="map" width="500" height="430"></canvas><b>⤢</b></button><div><small id="road">Bandar Seri Begawan</small><span>N ↑</span></div></div>
+<div id="mapbox"><button id="expand" aria-label="Open district map (M)"><canvas id="map" width="500" height="430"></canvas><b>⤢</b></button><div><small hidden id="mapTurn"></small><small id="road">Bandar Seri Begawan</small><span>N ↑</span></div></div>
+<section id="booking" hidden aria-labelledby="bookingType">
+  <div aria-live="polite" aria-atomic="true">
+    <b id="bookingType"></b>
+    <div class="booking-person">
+      <span id="bookingFace"></span>
+      <div><strong id="bookingName"></strong> <span id="bookingStars"></span><small id="bookingTrait"></small></div>
+      <div class="booking-price"><strong id="bookingFare"></strong><small id="bookingBonus"></small></div>
+    </div>
+    <b id="bookingRoute"></b>
+    <small id="bookingDistance"></small>
+    <div id="bookingQuote"></div>
+  </div>
+  <time id="bookingTimer"></time>
+  <div class="booking-actions"><button id="passBooking" aria-keyshortcuts="N"></button><button id="takeBooking" aria-keyshortcuts="Y"></button></div>
+  <i id="bookingBar"></i>
+</section>
 <div id="dialog" role="status"></div>
 <div id="cluster"><div class="speed"><strong id="speed">0</strong><span id="gear-label">KM/J</span></div><div><div class="gauge"><span>MINYAK</span><i><b id="fuel"></b></i><span id="fuelval">100%</span></div><div class="gauge"><span>KONDISI</span><i><b id="condition"></b></i><span id="condval">100%</span></div></div></div>
 <div id="actionbar"><button id="action" hidden>Ambil</button><button id="horn" title="Horn [H]">Hon</button><button id="cam" title="Camera">◉ Kamera</button><button id="recover" title="Recover vehicle">↻ Reset</button></div>
@@ -35,11 +51,11 @@
     </section>
   </div>
 </dialog>
-<div id="intro"><div class="intro-card"><div class="stamp">DARUSSALAM · 0.6.0</div><h1>BRU<span>:</span><br>OPEN ROADS</h1><p>Jalan sendiri. Cari rezeki. Kenali Bandar.</p><div class="intro-stats"><span>01 <b>Bandar</b></span><span>04 <b>Perkhidmatan</b></span><span>∞ <b>Free Roam</b></span></div><section id="welcome">
+<div id="intro"><div class="intro-card"><div class="stamp">DARUSSALAM · 0.7.0</div><h1>BRU<span>:</span><br>OPEN ROADS</h1><p>Jalan sendiri. Cari rezeki. Kenali Bandar.</p><div class="intro-stats"><span>01 <b>Bandar</b></span><span>04 <b>Perkhidmatan</b></span><span>∞ <b>Free Roam</b></span></div><section id="welcome">
 <div class="guidebrand"><strong>BRU<span>:</span> OPEN ROADS</strong><span class="eyebrow">FIRST DRIVE</span></div>
 <div class="guidehello"><div id="host"></div><div><h2>Welcome to Bandar</h2><b>Amin · Bah, jalan tah!</b></div></div>
 <p><b>01 &nbsp; Drive</b> Left stick steers. Right stick up to go, down to reverse. Tap BREK to stop.</p>
-<p><b>02 &nbsp; Find work</b> Open ▦ Telefon → Job. Read the customer’s request and tap Terima.</p>
+<p><b>02 &nbsp; Find work</b> Open ▦ Telefon → Job. Tap Terima to accept. After the guide, bookings pop up while driving. Turn them off in Job.</p>
 <p><b>03 &nbsp; Navigate</b> Tap the map to expand it. You’re the gold arrow. Follow the green route or tap GPS bantuan.</p>
 <p><b>04 &nbsp; Earn BND</b> Stop at the marker. Try Hon for a tip, tap Ambil for pickup, then Hantar at the destination.</p>
 <small>Keyboard · WASD / arrows · Space brake · P phone · M map · G GPS · E action · H horn</small>
