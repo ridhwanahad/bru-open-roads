@@ -1,4 +1,4 @@
-import {distance,type Network,type Point} from './world.ts';
+import {distance,downtownStops,type Network,type Point} from './world.ts';
 
 export type TrafficCar={
   path:number[],idx:number,t:number,p:Point,yaw:number,speed:number,
@@ -17,8 +17,10 @@ function place(net:Network,car:TrafficCar,dt:number){
 }
 export function createTraffic(net:Network){
   const cars:TrafficCar[]=[],stops=net.data.stops;
-  for(let i=0;i<11;i++){
-    const path=net.route(stops[i%stops.length].node,stops[(i+2)%stops.length].node);
+  for(let i=0;i<13;i++){
+    const from=i<11?i%downtownStops:i-11+downtownStops;
+    if(!stops[from])continue;
+    const path=net.route(stops[from].node,stops[(i+2)%downtownStops].node);
     if(path.length<2)continue;
     const car:TrafficCar={path,p:[0,0],idx:Math.floor(rand(i+20)*(path.length-1)),
       t:rand(i+15),yaw:0,speed:5+rand(i)*6,paused:0,contact:false};

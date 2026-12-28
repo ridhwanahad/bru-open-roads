@@ -1,5 +1,5 @@
 # BRU: Open Roads
-**Early access 0.6.0 | Bandar Seri Begawan**
+**Early access 0.7.0 | Bandar, Gadong and airport routes**
 
 An original browser driving and transportation-business simulation inspired by everyday life in Brunei. Pilot build, not a replica of any existing game or real ride-hailing operator. Guest driving requires no paid service, external API or real-money purchase.
 
@@ -19,7 +19,7 @@ npm test
 Drive with **WASD or arrow keys**, Space to brake, E to collect/deliver, P to open phone, C to toggle camera, M to open the map and G to toggle GPS assist with a job or destination. Touchscreen pedals and steering appear on mobile. Accept a job on the phone, follow the GPS route, slow/stop within the green marker, then collect and deliver. GPS assistance follows the road graph as an accessibility aid. Phone controls manage earnings, vehicle upgrades, fuel, repair, company name, weather/time and audio. Choose Continue Driving after refreshing to return to the last checkpoint.
 
 ## Geographic scope
-The game uses a 27 December 2026 OpenStreetMap extract around central Bandar Seri Begawan (4.881–4.900°N, 114.931–114.946°E). The road geometry and building footprints are projected at 70% geographic distance; rendering includes 2,986 road segments, navigable graph 2,657 nodes / 2,938 edges, and 726 building footprints. Roads maintain their relative placement and names where present; fictional service locations are snapped to mutually routable nodes. Two complete river multipolygons provide further authentic shorelines. Separate Copernicus DEM samples add scenic relief, while road/river/building corridors remain flattened for arcade play. Landmark models include a detailed mosque exterior, lagoon reflection, Royal Regalia dome, and sculptural turquoise clock. Building heights, road widths, materials, foliage and landmark models are original stylisations. It is not a navigation product. OSM attribution and source database license are in [public/data/LICENSE.md](public/data/LICENSE.md).
+The game uses a 27 December 2026 OpenStreetMap extract around central Bandar Seri Begawan with selected roads and buildings extending to Gadong and Brunei International Airport added on 28 December. The road geometry and building footprints are projected at 70% geographic distance; rendering includes 3,829 road segments, a navigable graph with 3,494 nodes and 3,781 edges, and 1,015 building footprints. Roads maintain their relative placement and names where present; fictional service locations are snapped to mutually routable nodes. Two complete river multipolygons provide further authentic shorelines. Separate Copernicus DEM samples add scenic relief, while road/river/building corridors remain flattened for arcade play. Landmark models include a detailed mosque exterior, lagoon reflection, Royal Regalia dome, and sculptural turquoise clock. Building heights, road widths, materials, foliage and landmark models are original stylisations. It is not a navigation product. OSM attribution and source database license are in [public/data/LICENSE.md](public/data/LICENSE.md).
 
 ## Architecture
 * src/world.ts — data, spatial indexing, road matching, graph routing and building footprint tests.
@@ -31,7 +31,7 @@ The game uses a 27 December 2026 OpenStreetMap extract around central Bandar Ser
 * scripts/import-osm.py — deterministic XML→JSON data transform. Data is vendored; no live map queries during play.
 
 ## Known limitations
-Initial downtown slice only; no other districts or water-taxi gameplay. GPS assist is graph following rather than physical self-driving. Simplified arcade vehicle movement, building and boundary collisions, not road-certified physics; player impacts use rectangular car footprints with simplified damage. Traffic lacks NPC-to-NPC collisions and signal simulation. NPC lives are lightweight time/location templates and text conversations, not a full individual agent simulation. No school/payer private data, no calendar-event simulation. No GLB import pipeline or licensed real business logos; geometry is original runtime-generated. Language settings cover essential UI phrases, not complete translations; NPC dialogue stays Bahasa Brunei. Night lighting/rain are stylised; no real-time flood simulation. Desktop/mobile browser performance varies and device-specific testing is needed.
+The two corridors beyond downtown include selected roads and nearby buildings. They omit side streets, some waterways, detailed elevations, grade separation and full district coverage. Water taxis are unavailable. GPS assist is graph following rather than physical self-driving. Simplified arcade vehicle movement, building and boundary collisions, not road-certified physics; player impacts use rectangular car footprints with simplified damage. Traffic lacks NPC-to-NPC collisions and signal simulation. NPC lives are lightweight time/location templates and text conversations, not a full individual agent simulation. No school/payer private data, no calendar-event simulation. No GLB import pipeline or licensed real business logos; geometry is original runtime-generated. Language settings cover essential UI phrases, not complete translations; NPC dialogue stays Bahasa Brunei. Night lighting/rain are stylised; no real-time flood simulation. Desktop/mobile browser performance varies and device-specific testing is needed.
 
 ## GitHub Pages
 Intended repo: https://github.com/ridhwanahad/bru-open-roads
@@ -97,7 +97,7 @@ For a standalone guest copy, build and run `python3 scripts/make-offline.py /tmp
 
 Lights fade on between 17:15 and 18:00 and fade out between 06:00 and 06:45. Use **Telefon → Tetapan → Waktu** to switch between Siang and Malam. The switch saves the new time. Rain turns on the headlights even during the day.
 
-Your vehicle projects two moving headlight beams in both chase and cockpit view. Traffic uses illuminated lenses. A shared light map lights roads and verges without a separate light or shadow pass per lamp. Building windows use varied colours and occupancy. The 783 lamp positions are decorative estimates checked against mapped road widths, building footprints and water.
+Your vehicle projects two moving headlight beams in both chase and cockpit view. Traffic uses illuminated lenses. A shared light map lights roads and verges without a separate light or shadow pass per lamp. Building windows use varied colours and occupancy. The original downtown lamp positions are decorative estimates checked against mapped road widths, building footprints and water.
 
 [Mobile gameplay](docs/v0.5.1/mobile-night.png) · [Chase camera](docs/v0.5.1/night.jpg) · [Cockpit](docs/v0.5.1/cockpit.jpg) · [Shops](docs/v0.5.1/shops.jpg) · [Lagoon](docs/v0.5.1/lagoon.jpg)
 
@@ -114,3 +114,25 @@ Dispatch uses a short timed screen. There is no animated tow vehicle. Off-road d
 [GPS](docs/v0.6/navigation-turn.png) · [Grass tow](docs/v0.6/grass.png) · [Water recovery](docs/v0.6/sunk.png) · [Repair](docs/v0.6/breakdown.png)
 
 Run `node tests/roadside.cjs` against the production preview on port 4174 for the mobile Chromium scenario. This uses a disposable guest save with known starting positions, keyboard acceleration and touch interactions. The simulation suite covers all 20 ordered stop pairs, collision damage, bridge crossings and low-balance recovery.
+
+### v0.7.0 · Incoming bookings
+
+After completing or skipping the guide, drive freely for eight seconds to get the first booking. Ride, food, express document and parcel requests rotate. Tap **Terima** (Y) for a pickup route or **Tolak** (N) to decline. GPS assistance stays optional. The 15-second timer pauses in the phone, on the map and while the page is hidden. A declined or missed offer costs no cash, rating or XP. Requests wait 30 seconds after an offer closes or a job ends. No interruptions during jobs, recovery or the tutorial.
+
+**Telefon → Job → Tempahan masuk** switches requests on or off. Offline drivers can still select phone jobs. The choice and accepted jobs survive a reload. Unanswered popups expire on reload. These are simulated in-game requests and use no external notification service. The two short tones and optional 45 ms vibration respect mute. Browser support for vibration varies.
+
+Customer stars are fictional profile details. Distance follows the pickup-to-drop-off route, with an estimate at 30 km/h excluding travel to pickup. Regular jobs pay a 20% premium from 07:00 to 09:00 and 17:00 to 19:00 in game time, plus 15% in rain. Premiums add together before rounding to whole BND. The offer holds its price through acceptance and delivery. Ranked runs keep their original fare.
+
+Run `node tests/bookings.cjs` with the preview on port 4174. The test uses touch-enabled Chromium to check card placement, declining, offline persistence, manual jobs, accepting, GPS and pickup. Repeat with `BOOKING_LANDSCAPE=1` to check timeout, a rainy food request, short landscape screens and keyboard acceptance.
+
+[Ride request](docs/v0.7/booking-ride.png) · [Rainy food booking](docs/v0.7/booking-food.png) · [Small screen](docs/v0.7/booking-small.png) · [Offline mode](docs/v0.7/booking-offline.png)
+
+### Brunei International Airport and Pasar Gadong
+
+Open **Telefon → Job** and tap **Airport** or **Pasar Gadong** to scroll directly to the relevant passenger offer. Tap **Terima**, follow the green line to the waving customer, stop and tap **Ambil**. Then take them to their downtown destination and tap **Hantar**. A driver can also choose either stop on the free-roam map. The expanded map switches between a close view and the entire road network. The new corridors have longer travel times, fares and customer patience allowances.
+
+The game uses the public terminal approach and a road beside the market. Kerbside pickup locations are simulated. The terminal and market facades are original interpretations on mapped footprints. They do not show real pickup rules. This update adds no airport security areas or runway gameplay.
+
+Tests cover all 42 ordered stop pairs. The two passenger simulations drive both legs, reload at pickup and verify one payout. Run `node tests/pickups.cjs` against the preview to check the touchscreen flow with parked positions supplied in a disposable save.
+
+[Airport passenger](docs/v0.7/airport.png) · [Pasar Gadong passenger](docs/v0.7/pasar.png) · [Regional GPS](docs/v0.7/regional-map.png)

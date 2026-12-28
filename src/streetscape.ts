@@ -1,13 +1,13 @@
 import * as T from 'three';
-import type {Point,WorldData} from './world.ts';
+import {mapFrame,type Point,type WorldData} from './world.ts';
 
 // A static projection keeps the building shadows to one draw call and
 // avoids rendering the entire city into a second camera on mobile.
 export function buildingShade(data:WorldData){
   const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=1536;
+  const f=mapFrame(data);canvas.width=f.pixelsX;canvas.height=f.pixelsZ;
   const c=canvas.getContext('2d')!;
-  c.translate(768,768);
+  c.scale(canvas.width/f.width,canvas.height/f.height);c.translate(-f.x,-f.z);
   c.fillStyle='#0a1832';
   for(const b of data.buildings){
     const dx=.53*b.h,dz=-.35*b.h;
@@ -20,9 +20,9 @@ export function buildingShade(data:WorldData){
   }
   const tex=new T.CanvasTexture(canvas);
   tex.colorSpace=T.SRGBColorSpace;
-  const geo=new T.PlaneGeometry(1536,1536,64,64).rotateX(-Math.PI/2);
+  const geo=new T.PlaneGeometry(f.width,f.height,64,64).rotateX(-Math.PI/2);
   const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.36,depthWrite:false}));
-  mesh.position.y=.075;
+  mesh.position.set(f.x+f.width/2,.075,f.z+f.height/2);
   mesh.renderOrder=-2;
   return mesh;
 }

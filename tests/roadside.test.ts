@@ -84,7 +84,7 @@ test('assisted navigation reaches each ordered pair of service stops without str
     if(from===to)continue;
     s.p=[...data.nodes[from.node]];s.speed=0;s.stats.fuel=100;
     assert.ok(s.navigate(i));
-    for(let n=0;n<8000&&s.target!==null&&!s.stranded;n++)s.tick(.035,gps);
+    for(let n=0;n<30000&&s.target!==null&&!s.stranded;n++)s.tick(.035,gps);
     assert.ok(distance(s.p,data.nodes[to.node])<3,from.name+' to '+to.name);
     assert.equal(s.target,null);assert.equal(s.stats.condition,100);
   }

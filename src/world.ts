@@ -11,7 +11,22 @@ export function riverWidth(name:string){
     name==='Kedayan River'||name==='Sungai Kedayan'?25:0;
 }
 
+// The atlas and baked lighting share the projected map extent, including a
+// margin around the selected road corridors. Limit mobile texture dimensions.
+export function mapFrame(data:WorldData){
+  const [left,top,right,bottom]=data.metadata.bounds;
+  const x=left-50,z=top-50,width=right-left+100,height=bottom-top+100;
+  const density=Math.min(1,3072/Math.max(width,height));
+  return {x,z,width,height,pixelsX:Math.ceil(width*density),pixelsZ:Math.ceil(height*density)};
+}
+
+// Projected map units with a two-unit safety margin at the edge.
+export const downtownStops=5;
 export class Network {
+  inBounds([x,z]:Point){
+    const [left,top,right,bottom]=this.data.metadata.bounds;
+    return x>=left+2&&x<=right-2&&z>=top+2&&z<=bottom-2;
+  }
   readonly adj:{to:number,w:number}[][];readonly grid=new Map<string,number[]>();readonly bgrid=new Map<string,number[]>(); readonly cell=28;
   constructor(readonly data:WorldData){this.adj=data.nodes.map(()=>[]);for(const[a,b,, ,one]of data.edges){let w=distance(data.nodes[a],data.nodes[b]);this.adj[a].push({to:b,w});if(!one)this.adj[b].push({to:a,w})}
   data.roads.forEach(([a,b,w],i)=>this.insert(this.grid,Math.min(a[0],b[0])-w,Math.min(a[1],b[1])-w,Math.max(a[0],b[0])+w,Math.max(a[1],b[1])+w,i));

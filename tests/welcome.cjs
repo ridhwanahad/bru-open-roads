@@ -12,7 +12,7 @@ const assert=require('node:assert/strict');
     await p.tap('#start');
     await p.tap('#phone');
     const voices=await p.locator('.voice').allTextContents();
-    assert.equal(new Set(voices).size,4);
+    assert.equal(new Set(voices).size,6);
     assert.match(voices[1],/Fussy/);
     await p.screenshot({path:'screenshots/customers.png'});
     await p.locator('[data-accept]').nth(1).tap();

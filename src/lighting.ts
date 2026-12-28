@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {distance,nearestSegment,type Network,type Point} from './world.ts';
+import {mapFrame,distance,nearestSegment,type Network,type Point} from './world.ts';
 import {cars,type Simulation} from './simulation.ts';
 
 // All night effects share this ramp, including the early hours after midnight.
@@ -58,6 +58,7 @@ function glowTexture(){
 }
 
 export class NightLighting{
+  private readonly frame:ReturnType<typeof mapFrame>;
   readonly lamps:StreetLamp[];
   readonly bulbs=new T.MeshStandardMaterial({color:0xf7f2db,emissive:0xffd391});
   readonly trafficFront=new T.MeshStandardMaterial({color:0xfff8df,emissive:0xfff5d4});
@@ -81,13 +82,14 @@ export class NightLighting{
   });
   constructor(scene:T.Scene,net:Network){
     this.lamps=streetLamps(net);
-    // One metre per texel. Each ground material samples the same world-space
+    // Each ground material samples the same world-space
     // irradiance field. No per-pole point lights or shadow passes.
     const canvas=document.createElement('canvas');
-    canvas.width=canvas.height=1536;
+    const f=this.frame=mapFrame(net.data);
+    canvas.width=f.pixelsX;canvas.height=f.pixelsZ;
     const ctx=canvas.getContext('2d')!;
-    ctx.fillStyle='#000';ctx.fillRect(0,0,1536,1536);
-    ctx.translate(768,768);ctx.globalCompositeOperation='lighter';
+    ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.scale(canvas.width/f.width,canvas.height/f.height);ctx.translate(-f.x,-f.z);ctx.globalCompositeOperation='lighter';
     const points:number[]=[];
     for(const {head:[x,z]} of this.lamps){
       const g=ctx.createRadialGradient(x,z,0,x,z,15);
@@ -121,8 +123,8 @@ export class NightLighting{
     for(const geo of geometries){
       const p=geo.getAttribute('position'),uv=new Float32Array(2*p.count);
       for(let i=0;i<p.count;i++){
-        uv[i*2]=.5+p.getX(i)/1536;
-        uv[i*2+1]=.5+(ground?-p.getY(i):p.getZ(i))/1536;
+        uv[i*2]=(p.getX(i)-this.frame.x)/this.frame.width;
+        uv[i*2+1]=((ground?-p.getY(i):p.getZ(i))-this.frame.z)/this.frame.height;
       }
       geo.setAttribute('uv1',new T.BufferAttribute(uv,2));
     }
